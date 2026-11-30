@@ -194,16 +194,12 @@ Tcc caches used that name for MeV offsets. Convert those in Tcc2DDpi before
 calling this package; do not simply relabel their units. Tcc-specific channel
 types and historical coupling defaults likewise remain downstream.
 
-## Dispersion regulator
+## Dispersion integral
 
-`dispersive(channel, m)` evaluates real masses on the upper rim using
-`m + 1e-9im` GeV. Set `regulator=1e-6` to retain the former upstream
-prescription. The keyword is positive and finite, affects only real arguments,
-and does not change the global `iϵ`. Complex masses are used unchanged.
-Optional `rtol` and `atol` control quadrature accuracy.
+`dispersive(channel, m; regulator=1e-9, rtol=sqrt(eps(Float64)), atol=0)`
+evaluates the once-subtracted dispersion integral. Real masses approach the
+upper rim through `m + regulator*im` GeV; complex masses are used directly.
+`rtol` and `atol` control quadrature accuracy.
 
-The `1e-9` default preserves Tcc's validated `1e-6` MeV prescription and reduces
-the finite-regulator bias in its near-threshold imaginary parts. See
-[the numerical comparison and downstream checklist](docs/dispersion-validation.md)
-for convergence evidence, tolerances, cache compatibility, and the subsequent
-Tcc2DDpi integration work.
+See [the dispersion method and accuracy controls](docs/dispersion.md) for the
+integral definition, parameter meanings, and convergence guidance.

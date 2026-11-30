@@ -91,13 +91,14 @@ Once-subtracted dispersion integral in `s = m²`, subtracted at `s = 0`.
 All masses are absolute GeV. The threshold comes from the channel masses.
 
 Real masses are evaluated at `m + regulator*im`, with a positive finite
-regulator in GeV. The default `1e-9` preserves the validated Tcc prescription
-of `1e-6` MeV. Use `regulator=1e-6` to reproduce the former upstream default.
-This setting is independent of the existing global `iϵ`.
+regulator in GeV. A smaller regulator reduces boundary-value bias but makes
+the kernel harder to integrate. Check convergence for the channel's mass and
+width scales. This setting is independent of the global `iϵ`.
 
-Complex masses are used unchanged. `rtol` and `atol` are passed to QuadGK;
-`atol` applies to the integral before multiplication by `s/π`. A finite
-regulator approximates the upper-rim boundary, so `imag(dispersive(d,m))`
+Complex masses are used unchanged. `rtol` and `atol` control QuadGK's error
+estimate for the whole complex integral; `atol` applies before multiplication
+by `s/π`. They do not include interpolation error or finite-regulator bias.
+A finite regulator approximates the upper-rim boundary, so `imag(dispersive(d,m))`
 approaches (but need not equal exactly) `ρ_thr(d,m)` as it is reduced.
 """
 function dispersive(d::interpolated, m; rtol=sqrt(eps(Float64)), atol=0)
