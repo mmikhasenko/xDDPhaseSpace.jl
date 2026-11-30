@@ -11,7 +11,7 @@ const thr = mD⁰ + mDˣ⁰
 # 
 const mγ = 0.0
 # to match 2b and 3b phase space
-const e_matching = WithThrE(30, thr) # 500 times the width away
+const m_matching = e2m(WithThrE(30, thr)) # 30 MeV above threshold
 
 # πDD: Pion decay to D meson pairs
 decay_channel_pi =
@@ -29,13 +29,13 @@ decay_channel_gamma = γDD(
 
 channels = (decay_channel_pi, decay_channel_gamma)
 labs = ("π", "γ")
-asymptotics = [ρ_thr(ch, e_matching) for ch in channels]
+asymptotics = [ρ_thr(ch, m_matching) for ch in channels]
 
 # 
 let
-    plot(xlab = "Δm(Dˣ⁰D⁰) [GeV]", ylab = "ρ(m)")
+    plot(xlab = "Δm(Dˣ⁰D⁰) [MeV]", ylab = "ρ(m)")
     for (ch, asy, lab) in zip(channels, asymptotics, labs)
-        plot!(e -> ρ_thr(ch, WithThrE(e, thr)) / asy, -2, 2; lab)
+        plot!(e -> ρ_thr(ch, e2m(WithThrE(e, thr))) / asy, -2, 2; lab)
     end
     plot!(yscale = :log10)
 end

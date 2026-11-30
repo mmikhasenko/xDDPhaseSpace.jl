@@ -60,5 +60,5 @@ function obj2nt(amp::AbstractLinesShape)
     type = typeof(amp)
     names = fieldnames(type)
     nt = NamedTuple{names}([getproperty(amp, n) for n in names])
-    (; type = string(type), nt...)
+    (; type = string(nameof(type)), nt...)
 end

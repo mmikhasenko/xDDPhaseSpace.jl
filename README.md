@@ -68,7 +68,7 @@ using xDDPhaseSpace
 const mπ⁺ = 0.13957039
 const mD⁰ = 1.86483
 const mDˣ⁺ = 2.0102558
-const ΓDˣ⁺ = 0.00083  # D*+ decay width
+const ΓDˣ⁺ = 83.4e-6  # D*+ decay width in GeV (83.4 keV)
 
 # πDD: Pion decay to D meson pairs
 decay_channel_pi = πDD(
@@ -87,12 +87,12 @@ decay_channel_gamma = γDD(
 )
 
 # Both models work with the same phase space infrastructure
-ρ_value_pi = ρ_thr(decay_channel_pi, WithThrE(1.0, mD⁰ + mDˣ⁺))
-ρ_value_gamma = ρ_thr(decay_channel_gamma, WithThrE(1.0, mD⁰ + mDˣ⁺))
+ρ_value_pi = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0, mD⁰ + mDˣ⁺)))
+ρ_value_gamma = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0, mD⁰ + mDˣ⁺)))
 
 # Complex energies are supported for both
-ρ_value_pi_c = ρ_thr(decay_channel_pi, WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺))
-ρ_value_gamma_c = ρ_thr(decay_channel_gamma, WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺))
+ρ_value_pi_c = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺)))
+ρ_value_gamma_c = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺)))
 
 # Get complex branch points
 branch_pts_pi = branch_points(decay_channel_pi)
@@ -127,8 +127,8 @@ ch_gamma = γDD(
 # Build an interpolated version of ρ_thr up to the selected cutoff.
 ch_gamma_interpolated = interpolated(ch_gamma, 3.8725; mstep = 1.3e-3)
 
-thr = mDstar0 + mD0
-m = thr + 5 * 1.3e-3
+m = ch_gamma_interpolated.itr.knots[1][6]
+@assert sum(masses(ch_gamma)) < m < ch_gamma_interpolated.cutoff
 
 # In the interpolation region, ρ_thr is read from the tabulated grid.
 ρ_direct = ρ_thr(ch_gamma, m)
@@ -146,3 +146,38 @@ At grid points used to build the interpolant, `ρ_thr(ch_gamma_interpolated, m)`
 matches the tabulated `ρ_thr(ch_gamma, m)`. For real `m`, the numerical
 imaginary part of `dispersive(ch_gamma_interpolated, m)` reproduces
 `ρ_thr(ch_gamma_interpolated, m)`.
+
+
+## Mass API and conversion helpers
+
+`ρ_thr`, `ρ_tb`, `dispersive`, and the interpolation grid take **absolute masses
+in GeV**. Resonance masses, widths, the positional `cutoff`, and the `mstep`
+keyword also use GeV. `cutoff` is the canonical field name; it is not an energy
+offset. None of these kernels uses a fixed Tcc reference threshold.
+
+`WithThrE(offset, threshold)` is an optional conversion helper: `offset` is in
+MeV and `threshold` is an explicit absolute mass in GeV. Pass
+`e2m(WithThrE(offset, threshold))` to a mass API, including for complex offsets.
+Do not pass the wrapper directly to a numerical kernel.
+
+## Serialization and migration
+
+`obj2nt(channel)` and `obj2nt(interpolated_channel)` return JSON-compatible
+NamedTuples. `constructchannel(record)` and `interpolated(record)` accept
+NamedTuples or dictionaries such as `JSON.parse(JSON.json(record))`; JSON is
+only needed by the caller. Nested key order does not matter.
+
+Channel tags are `πDD` and `γDD`; supported lineshapes are `BW`, `BW_norm`,
+`BW_Swave`, `ZeroBW`, and untagged `(m, Γ)` records. Historical printed
+parametric tags are read without evaluating Julia expressions. Photon records
+must contain both `μ12` and `μ13`: no Tcc coupling defaults are supplied.
+
+Interpolated records contain `schema_version = 1`, `mass_unit = "GeV"`,
+`type = "interpolated"`, `channel`, `cutoff`, `cutoffratio`, `knots`, and `coefs`.
+Loading preserves the stored grid and normalization without recomputation.
+Unversioned mass records with `m_cutoff` are also accepted; this spelling is a
+read-only compatibility alias. Conflicting cutoff fields are rejected.
+Unversioned records with only `cutoff` are deliberately rejected because old
+Tcc caches used that name for MeV offsets. Convert those in Tcc2DDpi before
+calling this package; do not simply relabel their units. Tcc-specific channel
+types and historical coupling defaults likewise remain downstream.

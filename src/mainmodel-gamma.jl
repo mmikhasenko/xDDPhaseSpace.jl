@@ -59,7 +59,7 @@ end
 
 #
 obj2nt(ch::γDD) = (
-    type = string(typeof(ch)),
+    type = "γDD",
     ms = ch.ms,
     R12 = obj2nt(ch.R12),
     R13 = obj2nt(ch.R13),
