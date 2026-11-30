@@ -83,29 +83,37 @@ end
 ρ_thr(d::interpolated, m::Complex) = ρ_thr(d.channel, m)
 
 
-
 """
-    dispersive(d::interpolated, m)
+    dispersive(d::interpolated, m::Real; regulator=1e-9, rtol=√eps(), atol=0)
+    dispersive(d::interpolated, m::Complex; rtol=√eps(), atol=0)
 
-Calculate the dispersive part associated with an interpolated channel.
+Once-subtracted dispersion integral in `s = m²`, subtracted at `s = 0`.
+All masses are absolute GeV. The threshold comes from the channel masses.
 
-This evaluates the dispersion integral built from `ρ_thr(d, m')` and returns
-the first-sheet analytic continuation as a function of the external mass `m`.
-For real `m`, the method below evaluates the integral slightly above the real
-axis, `m + iϵ`, so that the expected imaginary part is recovered numerically.
+Real masses are evaluated at `m + regulator*im`, with a positive finite
+regulator in GeV. A smaller regulator reduces boundary-value bias but makes
+the kernel harder to integrate. Check convergence for the channel's mass and
+width scales. This setting is independent of the global `iϵ`.
 
-# Arguments
-- `d::interpolated`: The interpolated phase space density.
-- `m`: The mass at which to calculate the dispersive part.
+Complex masses are used unchanged. `rtol` and `atol` control QuadGK's error
+estimate for the whole complex integral; `atol` applies before multiplication
+by `s/π`. They do not include interpolation error or finite-regulator bias.
+A finite regulator approximates the upper-rim boundary, so `imag(dispersive(d,m))`
+approaches (but need not equal exactly) `ρ_thr(d,m)` as it is reduced.
 """
-function dispersive(d::interpolated, m)
+function dispersive(d::interpolated, m; rtol=sqrt(eps(Float64)), atol=0)
     s = m^2
-    mth = masses(d.channel) |> sum
+    mth = sum(masses(d.channel))
     function integrand(s′)
         m′ = sqrt(s′)
         ρ_thr(d, m′) / s′ / (s′ - s)
     end
-    s / π * quadgk(integrand, mth^2, Inf)[1]
+    return s / π * quadgk(integrand, mth^2, Inf; rtol, atol)[1]
 end
-# 
-dispersive(d::interpolated, m::Real) = dispersive(d, m + iϵ)
+
+function dispersive(d::interpolated, m::Real; regulator::Real=1e-9,
+        rtol=sqrt(eps(Float64)), atol=0)
+    isfinite(regulator) && regulator > 0 ||
+        throw(ArgumentError("dispersion regulator must be positive and finite (GeV)"))
+    return dispersive(d, m + regulator * im; rtol, atol)
+end

@@ -60,8 +60,8 @@ obj2nt(d::interpolated) = (
     interpolated(serialized::Union{NamedTuple,AbstractDict})
 
 Restore a version-1 mass-grid record, or a mass record explicitly identified by
-`m_cutoff`. Unversioned `cutoff` records are ambiguous with historical Tcc MeV
-caches and must be converted by the downstream application first.
+`m_cutoff`. Unversioned `cutoff` records are ambiguous with energy-offset
+caches and must be converted by the calling application first.
 """
 function interpolated(serialized::Union{NamedTuple,AbstractDict})
     x = _record(serialized)

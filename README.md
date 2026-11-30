@@ -27,8 +27,8 @@ To extend the package, one needs to implement the following methods:
 Decay amplitude structure:
 ```
 A = A12 + A13
-A12 = R(12) P-wave, +3 in S-wave   
-A13 = R(13) P-wave, +2 in S-wave   
+A12 = R(12) P-wave, +3 in S-wave
+A13 = R(13) P-wave, +2 in S-wave
 ```
 
 Examples:
@@ -37,7 +37,7 @@ Examples:
 
 Two main decay models are implemented:
 1. `πDD` - Hadronic decay with pion emission
-2. `γDD` - Radiative decay with photon emission  
+2. `γDD` - Radiative decay with photon emission
 
 
 ### Complex Plane Handling
@@ -56,7 +56,7 @@ Pkg.add("xDDPhaseSpace")
 
 ## Usage
 
-### Example: πDD and γDD decay channels with D*+ resonances
+### Example: pion and photon channels with D* resonances
 
 Both `πDD` and `γDD` models follow similar API calls, but call different decay amplitudes.
 The radiative transition needs M1 transition matrix elements for both topologies in addition to masses and the resonant parametrizations.
@@ -69,11 +69,13 @@ const mπ⁺ = 0.13957039
 const mD⁰ = 1.86483
 const mDˣ⁺ = 2.0102558
 const ΓDˣ⁺ = 83.4e-6  # D*+ decay width in GeV (83.4 keV)
+const mDˣ⁰ = 2.00685
+const ΓDˣ⁰ = 55.2e-6  # D*0 decay width in GeV
 
 # πDD: Pion decay to D meson pairs
 decay_channel_pi = πDD(
-    (m1 = mπ⁺, m2 = mD⁰, m3 = mD⁰), 
-    BW(m = mDˣ⁺, Γ = ΓDˣ⁺), 
+    (m1 = mπ⁺, m2 = mD⁰, m3 = mD⁰),
+    BW(m = mDˣ⁺, Γ = ΓDˣ⁺),
     BW(m = mDˣ⁺, Γ = ΓDˣ⁺)
 )
 
@@ -81,18 +83,18 @@ decay_channel_pi = πDD(
 μ₀ = -3.77  # Transition matrix element < D0 | mu | D*0 >
 decay_channel_gamma = γDD(
     (m1 = 0.0, m2 = mD⁰, m3 = mD⁰),  # m1 = 0.0 for photon
-    BW(m = mDˣ⁺, Γ = ΓDˣ⁺), 
-    BW(m = mDˣ⁺, Γ = ΓDˣ⁺),
+    BW(m = mDˣ⁰, Γ = ΓDˣ⁰),
+    BW(m = mDˣ⁰, Γ = ΓDˣ⁰),
     μ₀, -μ₀
 )
 
 # Both models work with the same phase space infrastructure
 ρ_value_pi = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0, mD⁰ + mDˣ⁺)))
-ρ_value_gamma = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0, mD⁰ + mDˣ⁺)))
+ρ_value_gamma = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0, mD⁰ + mDˣ⁰)))
 
 # Complex energies are supported for both
 ρ_value_pi_c = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺)))
-ρ_value_gamma_c = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺)))
+ρ_value_gamma_c = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁰)))
 
 # Get complex branch points
 branch_pts_pi = branch_points(decay_channel_pi)
@@ -191,3 +193,13 @@ Unversioned records with only `cutoff` are deliberately rejected because old
 Tcc caches used that name for MeV offsets. Convert those in Tcc2DDpi before
 calling this package; do not simply relabel their units. Tcc-specific channel
 types and historical coupling defaults likewise remain downstream.
+
+## Dispersion integral
+
+`dispersive(channel, m; regulator=1e-9, rtol=sqrt(eps(Float64)), atol=0)`
+evaluates the once-subtracted dispersion integral. Real masses approach the
+upper rim through `m + regulator*im` GeV; complex masses are used directly.
+`rtol` and `atol` control quadrature accuracy.
+
+See [the dispersion method and accuracy controls](docs/dispersion.md) for the
+integral definition, parameter meanings, and convergence guidance.
