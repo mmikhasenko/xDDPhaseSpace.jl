@@ -52,7 +52,7 @@ branch_points(d::πDD) =
 
 function ρ_tb(d::πDD, m::Real)
     m_res, m_spect = d.R13.m, d.ms.m2
-    m < m_res + m_spect ? 0.0 : sqrt(λ(m^2, m_res^2, m_spect^2)) / m^2
+    m <= m_res + m_spect ? 0.0 : sqrt(λ(m^2, m_res^2, m_spect^2)) / m^2
 end
 
 #                                _|  _|  _|                        _|      _|                      

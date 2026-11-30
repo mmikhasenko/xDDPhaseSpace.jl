@@ -148,6 +148,16 @@ imaginary part of `dispersive(ch_gamma_interpolated, m)` reproduces
 `ρ_thr(ch_gamma_interpolated, m)`.
 
 
+### Threshold and cutoff behavior
+
+Real phase space is zero at and below the three-body threshold. Complex masses
+use the underlying channel's analytic continuation directly.
+
+Interpolation grids run from threshold to `cutoff`, with spacing `mstep` and a
+possibly shorter final interval. The cutoff sample normalizes the two-body tail
+for a continuous join. Invalid spacing, cutoffs, or matching normalization raise
+`ArgumentError`; the two-body density must be positive at the cutoff.
+
 ## Mass API and conversion helpers
 
 `ρ_thr`, `ρ_tb`, `dispersive`, and the interpolation grid take **absolute masses

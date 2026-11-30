@@ -48,7 +48,7 @@ branch_points(d::γDD) =
 
 function ρ_tb(d::γDD, m::Real)
     mR, mB = d.R13.m, d.ms.m2
-    m < mR + mB ? 0.0 : sqrt(λ(m^2, mR^2, mB^2)) / m^2
+    m <= mR + mB ? 0.0 : sqrt(λ(m^2, mR^2, mB^2)) / m^2
 end
 
 #                                _|  _|  _|                        _|      _|                      

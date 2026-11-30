@@ -205,3 +205,4 @@ end
 end
 
 include("test-serialization.jl")
+include("test-interpolation.jl")
