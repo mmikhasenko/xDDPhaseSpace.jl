@@ -57,9 +57,10 @@ other mass/width scales should check regulator and quadrature convergence.
 
 ## Tests and tolerances
 
-- Upstream `Pkg.test("xDDPhaseSpace")`: **260 assertions passed**.
+- Upstream `Pkg.test("xDDPhaseSpace")`: **263 assertions passed**.
 - Unchanged merged Tcc `test/runtests.jl` using this upstream checkout:
   **281 assertions passed**, including all 38 historical cached interpolators.
+- README numerical examples executed successfully.
 - Optional `test/compare-tcc.jl`: **120 assertions passed**. It reads nominal
   caches and compares stored/fresh interpolation, complex phase space,
   dispersion, the MeV amplitude boundary, sheet continuation, and a pole.
