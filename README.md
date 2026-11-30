@@ -150,6 +150,16 @@ imaginary part of `dispersive(ch_gamma_interpolated, m)` reproduces
 `ρ_thr(ch_gamma_interpolated, m)`.
 
 
+### Threshold and cutoff behavior
+
+Real phase space is zero at and below the three-body threshold. Complex masses
+use the underlying channel's analytic continuation directly.
+
+Interpolation grids run from threshold to `cutoff`, with spacing `mstep` and a
+possibly shorter final interval. The cutoff sample normalizes the two-body tail
+for a continuous join. Invalid spacing, cutoffs, or matching normalization raise
+`ArgumentError`; the two-body density must be positive at the cutoff.
+
 ## Mass API and conversion helpers
 
 `ρ_thr`, `ρ_tb`, `dispersive`, and the interpolation grid take **absolute masses
@@ -183,24 +193,6 @@ Unversioned records with only `cutoff` are deliberately rejected because old
 Tcc caches used that name for MeV offsets. Convert those in Tcc2DDpi before
 calling this package; do not simply relabel their units. Tcc-specific channel
 types and historical coupling defaults likewise remain downstream.
-
-
-### Threshold and cutoff behavior
-
-Real phase space is zero at and below the channel's three-body threshold.
-Complex masses bypass interpolation and evaluate the underlying channel's
-analytic continuation directly; they are not clamped to zero.
-
-Fresh interpolation grids start with the physical zero and end exactly at
-`cutoff`. `mstep` sets the regular spacing; the last interval may be shorter.
-The cutoff sample sets the normalization of the two-body continuation, so the
-join is continuous (its derivative need not be). Invalid spacing, cutoffs, or
-matching normalization raise `ArgumentError`. In particular the two-body
-proxy must be strictly positive at the cutoff.
-
-This changes the length and endpoint of freshly sampled grids relative to
-older versions, which sampled beyond the cutoff. Loaded caches are preserved
-without inserting knots or recomputing coefficients or normalization.
 
 ## Dispersion regulator
 
