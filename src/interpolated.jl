@@ -2,7 +2,7 @@
     interpolated{T<:AbstractxDD,F1<:Real,F2<:Real,V}
 
 Wrapper around an `AbstractxDD` channel that tabulates `ρ_thr` from the
-three-body threshold up to a chosen `cutoff` and uses linear interpolation in
+three-body threshold up to a chosen absolute-mass `cutoff` and uses linear interpolation in
 that region.
 
 Above the cutoff, the threshold density is continued with the two-body proxy
@@ -22,8 +22,9 @@ end
 Construct an interpolated representation of the threshold phase-space density
 for channel `d`.
 
-The function samples `ρ_thr(d, m)` on a uniform mass grid from the threshold
-`sum(masses(d))` to slightly above `cutoff`, builds a linear interpolant, and
+The function samples `ρ_thr(d, m)` at spacing `mstep` from the threshold
+`sum(masses(d))` and appends `cutoff` as the final knot (the last interval may
+be shorter). The threshold sample is exactly zero. It builds a linear interpolant and
 stores a matching factor
 
 ```julia
@@ -41,12 +42,24 @@ continuous normalization.
 - `mstep`: spacing of the interpolation grid in GeV.
 """
 function interpolated(d::AbstractxDD, cutoff::Real; mstep=0.01e-3)
-    mth = masses(d) |> sum
-    mv = mth:mstep:(cutoff+2*mstep)
-    calv = ρ_thr.(Ref(d), mv)
+    mth = sum(masses(d))
+    isfinite(mstep) && mstep > 0 && mth + mstep > mth ||
+        throw(ArgumentError("mstep must be positive, finite, and resolvable at the threshold (GeV)"))
+    isfinite(cutoff) && cutoff > mth ||
+        throw(ArgumentError("cutoff must be finite and exceed the channel threshold (GeV)"))
+    proxy = ρ_tb(d, cutoff)
+    isfinite(proxy) && proxy > 0 ||
+        throw(ArgumentError("two-body matching density must be positive and finite at cutoff"))
+    mv = collect(mth:mstep:cutoff)
+    last(mv) == cutoff || push!(mv, cutoff)
+    # Avoid evaluating the degenerate Dalitz map at the physical threshold.
+    calv = [0.0; ρ_thr.(Ref(d), mv[2:end])]
+    all(isfinite, calv) || throw(ArgumentError("interpolation samples must be finite"))
+    cutoffratio = real(last(calv)) / proxy
+    isfinite(cutoffratio) && cutoffratio >= 0 ||
+        throw(ArgumentError("matching normalization must be finite and nonnegative"))
     itr = interpolate((mv,), calv, Gridded(Linear()))
-    cutoffratio = real(ρ_thr(d, cutoff)) / ρ_tb(d, cutoff)
-    interpolated(d, cutoff, cutoffratio, itr)
+    return interpolated(d, cutoff, cutoffratio, itr)
 end
 
 """
@@ -54,15 +67,15 @@ end
 
 Evaluate the threshold phase-space density for an interpolated channel.
 
-- For `m < sum(masses(d.channel))`, the result is `0.0`.
-- For threshold `<= m < d.cutoff`, the value is taken from the stored linear
+- For `m <= sum(masses(d.channel))`, the result is `0.0`.
+- For threshold `< m < d.cutoff`, the value is taken from the stored linear
   interpolant.
 - For `m >= d.cutoff`, the function returns `ρ_tb(d.channel, m) *
   d.cutoffratio`, which preserves the normalization at the cutoff.
 """
 function ρ_thr(d::interpolated, m::Real)
     mth = masses(d.channel) |> sum
-    m < mth && return 0.0
+    m <= mth && return 0.0
     m < d.cutoff ?
     d.itr(m) :
     ρ_tb(d.channel, m) * d.cutoffratio

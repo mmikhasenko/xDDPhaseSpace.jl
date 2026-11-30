@@ -37,6 +37,7 @@ function ρ_thr(d::AbstractxDD, m::Complex)
 end
 
 function ρ_thr(d::AbstractxDD, m::Real)
+    m <= sum(masses(d)) && return 0.0
     integrand(x, f) = f[1] = real(integrand_mapped_thr(d, m^2, x))
     v = cuhre(integrand, 2, 1)[1]
     v[1] / (8π)^2
