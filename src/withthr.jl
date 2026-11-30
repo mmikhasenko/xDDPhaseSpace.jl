@@ -6,6 +6,10 @@ end
 
 # Make WithThrE behave like a number for conversion and comparison only
 Base.convert(::Type{T}, e::WithThrE) where {T<:Number} = convert(T, e.val)
+# Older Julia Complex constructors convert each component even when its type
+# already matches. Preserve the explicit threshold for wrapper-to-wrapper casts.
+Base.convert(::Type{WithThrE{T}}, e::WithThrE) where {T<:Real} =
+    WithThrE(convert(T, e.val), e.threshold)
 Base.promote_rule(::Type{<:Number}, ::Type{<:WithThrE}) = promote_rule(Number, Number)
 
 # Constructor for complex values

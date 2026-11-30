@@ -4,6 +4,10 @@ reversefields(x) = x
 reversefields(x::NamedTuple) = (; (k => reversefields(getproperty(x, k)) for k in reverse(keys(x)))...)
 
 @testset "Explicit threshold conversion" begin
+    wrapped = WithThrE(1.25, 4.7)
+    @test convert(typeof(wrapped), wrapped) === wrapped
+    @test e2m(convert(WithThrE{Float32}, wrapped)) ≈ 4.70125
+    @test convert(Float64, wrapped) == 1.25
     for threshold in (2.0, 4.7), offset in (1.2, 1.2 - 0.3im)
         @test e2m(WithThrE(offset, threshold)) ≈ threshold + offset * 1e-3
     end
