@@ -63,5 +63,5 @@ end
 
 #
 obj2nt(ch::πDD) =
-    (type=string(typeof(ch)), ms=ch.ms, R12=obj2nt(ch.R12), R13=obj2nt(ch.R13))
+    (type="πDD", ms=ch.ms, R12=obj2nt(ch.R12), R13=obj2nt(ch.R13))
 #

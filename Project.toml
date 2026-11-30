@@ -15,10 +15,12 @@ Interpolations = ">=0.15"
 Parameters = "0.12"
 QuadGK = "2.11"
 Test = "1"
+JSON = "0.21, 1"
 
 [extras]
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 QuadGK = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "QuadGK"]
+test = ["Test", "QuadGK", "JSON"]

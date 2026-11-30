@@ -203,3 +203,5 @@ end
     disp_val = dispersive(ch_gamma_interpolated, m_test)
     @test imag(disp_val) ≈ ρ_thr(ch_gamma_interpolated, m_test) atol = 1e-6
 end
+
+include("test-serialization.jl")
