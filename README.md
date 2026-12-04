@@ -1,51 +1,9 @@
 # xDDPhaseSpace.jl
 
-A Julia package for calculating 3-body phase space with analytic continuation into the complex plane. xDDPhaseSpace.jl calculates 3-body phase space integrals with complex energy support. It handles analytic continuation by carefully selecting integration paths to avoid singularities.
-
-## Covariant model description
-
-- Study of the doubly charmed tetraquark $T_{cc}^+$​ - [INSPIRE:1915358](https://inspirehep.net/literature/1915358)
-- Effective-range expansion of the $T_{cc}^+$ - [INSPIRE:2048996](https://inspirehep.net/literature/2048996)
-
-## Architecture
-
-### Abstract xDD
-
-Is an abstract type for all xDD models.
-To extend the package, one needs to implement the following methods:
-  - `decay_matrix_element_squared` - Decay matrix elements
-  - `integrand_mapped_thr` - Mapped integrand for threshold
-  - `mapdalitzmethod` - Dalitz plot mapping
-  - `ρ_thr` - Threshold phase space density
-  - `masses` - Particle mass accessor
-
-
-### Available models
-
-#### Symmetrized VP S-wave
-
-Decay amplitude structure:
-```
-A = A12 + A13
-A12 = R(12) P-wave, +3 in S-wave
-A13 = R(13) P-wave, +2 in S-wave
-```
-
-Examples:
-- Tcc → D*+ D0 (symmetrized)
-- χc1 → D*0 D̄0 (c.c.)
-
-Two main decay models are implemented:
-1. `πDD` - Hadronic decay with pion emission
-2. `γDD` - Radiative decay with photon emission
-
-
-### Complex Plane Handling
-
-The `integrationpaths.jl` defines the core integration components:
-- Integration contours in complex plane
-- Path deformation around poles and branch points
-- Dalitz plot mapping implementations
+Three-body phase-space integrals with analytic continuation to complex masses,
+linear interpolation on mass grids, and once-subtracted dispersion integrals.
+The package provides pion (`πDD`) and photon (`γDD`) emission models with two
+resonant decay topologies and Dalitz integration paths for complex continuation.
 
 ## Installation
 
@@ -54,152 +12,105 @@ using Pkg
 Pkg.add("xDDPhaseSpace")
 ```
 
-## Usage
+## Channels and phase space
 
-### Example: pion and photon channels with D* resonances
-
-Both `πDD` and `γDD` models follow similar API calls, but call different decay amplitudes.
-The radiative transition needs M1 transition matrix elements for both topologies in addition to masses and the resonant parametrizations.
+Numerical APIs take **absolute masses in GeV**. Resonance widths, interpolation
+cutoffs, and grid spacing also use GeV.
 
 ```julia
 using xDDPhaseSpace
 
-# Define particle masses (GeV)
-const mπ⁺ = 0.13957039
-const mD⁰ = 1.86483
-const mDˣ⁺ = 2.0102558
-const ΓDˣ⁺ = 83.4e-6  # D*+ decay width in GeV (83.4 keV)
-const mDˣ⁰ = 2.00685
-const ΓDˣ⁰ = 55.2e-6  # D*0 decay width in GeV
+mπ = 0.13957039
+mD = 1.86483
+mDstar = 2.0102558
+ΓDstar = 83.4e-6  # 83.4 keV
+R = BW(m = mDstar, Γ = ΓDstar)
 
-# πDD: Pion decay to D meson pairs
-decay_channel_pi = πDD(
-    (m1 = mπ⁺, m2 = mD⁰, m3 = mD⁰),
-    BW(m = mDˣ⁺, Γ = ΓDˣ⁺),
-    BW(m = mDˣ⁺, Γ = ΓDˣ⁺)
-)
+channel = πDD((m1 = mπ, m2 = mD, m3 = mD), R, R)
+m = mD + mDstar + 0.001
 
-# γDD: Photon decay to D meson pairs with electromagnetic couplings
-μ₀ = -3.77  # Transition matrix element < D0 | mu | D*0 >
-decay_channel_gamma = γDD(
-    (m1 = 0.0, m2 = mD⁰, m3 = mD⁰),  # m1 = 0.0 for photon
-    BW(m = mDˣ⁰, Γ = ΓDˣ⁰),
-    BW(m = mDˣ⁰, Γ = ΓDˣ⁰),
-    μ₀, -μ₀
-)
-
-# Both models work with the same phase space infrastructure
-ρ_value_pi = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0, mD⁰ + mDˣ⁺)))
-ρ_value_gamma = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0, mD⁰ + mDˣ⁰)))
-
-# Complex energies are supported for both
-ρ_value_pi_c = ρ_thr(decay_channel_pi, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁺)))
-ρ_value_gamma_c = ρ_thr(decay_channel_gamma, e2m(WithThrE(1.0 + 0.1im, mD⁰ + mDˣ⁰)))
-
-# Get complex branch points
-branch_pts_pi = branch_points(decay_channel_pi)
-branch_pts_gamma = branch_points(decay_channel_gamma)
+ρ = ρ_thr(channel, m)
+ρ_complex = ρ_thr(channel, m + 0.0001im)
+branch_pts = branch_points(channel)
 ```
 
-### Interpolated threshold density
-
-For channels that are expensive to evaluate repeatedly near threshold, you can
-tabulate `ρ_thr` on a fixed mass grid and then reuse the interpolated
-representation. The package keeps the exact tabulated values below the chosen
-cutoff and matches smoothly to a rescaled `ρ_tb` above it.
+Radiative channels require explicit couplings for both topologies:
 
 ```julia
-using xDDPhaseSpace
-
-const mγ = 0.0
-const mD0 = 1.86483
-const mDstar0 = 2.00685
-const ΓDstar0 = 55.2e-6
-const μ0 = -3.77
-
-BW0 = BW(m = mDstar0, Γ = ΓDstar0)
-
-ch_gamma = γDD(
-    (m1 = mγ, m2 = mD0, m3 = mD0),
-    BW0,
-    BW0,
-    μ0, -μ0,
-)
-
-# Build an interpolated version of ρ_thr up to the selected cutoff.
-ch_gamma_interpolated = interpolated(ch_gamma, 3.8725; mstep = 1.3e-3)
-
-m = ch_gamma_interpolated.itr.knots[1][6]
-@assert sum(masses(ch_gamma)) < m < ch_gamma_interpolated.cutoff
-
-# In the interpolation region, ρ_thr is read from the tabulated grid.
-ρ_direct = ρ_thr(ch_gamma, m)
-ρ_interp = ρ_thr(ch_gamma_interpolated, m)
-
-# The dispersive construction uses the interpolated density as input.
-disp = dispersive(ch_gamma_interpolated, m)
-
-ρ_direct
-ρ_interp
-imag(disp)
+R0 = BW(m = 2.00685, Γ = 55.2e-6)
+μ0 = -3.77
+photon_channel = γDD((m1 = 0.0, m2 = mD, m3 = mD), R0, R0, μ0, -μ0)
+ρ_gamma = ρ_thr(photon_channel, 3.873)
 ```
 
-At grid points used to build the interpolant, `ρ_thr(ch_gamma_interpolated, m)`
-matches the tabulated `ρ_thr(ch_gamma, m)`. For real `m`, the numerical
-imaginary part of `dispersive(ch_gamma_interpolated, m)` reproduces
-`ρ_thr(ch_gamma_interpolated, m)`.
+For real masses, `ρ_thr` is zero at and below the three-body threshold.
+`ρ_tb` provides the corresponding two-body density.
 
+## Interpolation and dispersion
 
-### Threshold and cutoff behavior
+```julia
+# Tabulate from the three-body threshold to an absolute cutoff of 3.90 GeV.
+density = interpolated(channel, 3.90; mstep = 0.001)
 
-Real phase space is zero at and below the three-body threshold. Complex masses
-use the underlying channel's analytic continuation directly.
+# Evaluate inside the interpolation region.
+ρ_interpolated = ρ_thr(density, 3.88)
+D = dispersive(density, 3.88)
+```
 
-Interpolation grids run from threshold to `cutoff`, with spacing `mstep` and a
-possibly shorter final interval. The cutoff sample normalizes the two-body tail
-for a continuous join. Invalid spacing, cutoffs, or matching normalization raise
-`ArgumentError`; the two-body density must be positive at the cutoff.
+The grid starts with an exact zero at threshold and ends at `cutoff`; its final
+interval may be shorter than `mstep`. Above the cutoff, a rescaled `ρ_tb` gives
+a continuous join. Invalid spacing, cutoff, or matching normalization raises
+`ArgumentError`. Complex-mass phase space uses the underlying channel directly.
 
-## Mass API and conversion helpers
+`dispersive` evaluates a once-subtracted integral in `s = m²`, subtracted at
+`s = 0`. Real masses use `m + regulator*im`, with `regulator=1e-9` GeV by
+default; complex masses are used unchanged. The upper-rim imaginary part
+approaches the interpolated density as the regulator tends to zero.
 
-`ρ_thr`, `ρ_tb`, `dispersive`, and the interpolation grid take **absolute masses
-in GeV**. Resonance masses, widths, the positional `cutoff`, and the `mstep`
-keyword also use GeV. `cutoff` is the canonical field name; it is not an energy
-offset. None of these kernels uses a fixed Tcc reference threshold.
+The keywords `rtol=sqrt(eps(Float64))` and `atol=0` control quadrature accuracy.
+See [dispersion and accuracy controls](docs/dispersion.md) for the integral
+and guidance on checking interpolation, regulator, and quadrature convergence.
 
-`WithThrE(offset, threshold)` is an optional conversion helper: `offset` is in
-MeV and `threshold` is an explicit absolute mass in GeV. Pass
-`e2m(WithThrE(offset, threshold))` to a mass API, including for complex offsets.
-Do not pass the wrapper directly to a numerical kernel.
+## Optional threshold-offset conversion
 
-## Serialization and migration
+`WithThrE(offset, threshold)` holds an offset in **MeV** relative to an explicit
+threshold in **GeV**. Convert it before passing it to a numerical API:
 
-`obj2nt(channel)` and `obj2nt(interpolated_channel)` return JSON-compatible
-NamedTuples. `constructchannel(record)` and `interpolated(record)` accept
-NamedTuples or dictionaries such as `JSON.parse(JSON.json(record))`; JSON is
-only needed by the caller. Nested key order does not matter.
+```julia
+m = e2m(WithThrE(1.0, mD + mDstar))
+ρ = ρ_thr(channel, m)
+```
 
-Channel tags are `πDD` and `γDD`; supported lineshapes are `BW`, `BW_norm`,
-`BW_Swave`, `ZeroBW`, and untagged `(m, Γ)` records. Historical printed
-parametric tags are read without evaluating Julia expressions. Photon records
-must contain both `μ12` and `μ13`: no Tcc coupling defaults are supplied.
+Complex offsets are supported. Numerical kernels use the channel masses and
+do not assume a reference threshold.
 
-Interpolated records contain `schema_version = 1`, `mass_unit = "GeV"`,
-`type = "interpolated"`, `channel`, `cutoff`, `cutoffratio`, `knots`, and `coefs`.
-Loading preserves the stored grid and normalization without recomputation.
-Unversioned mass records with `m_cutoff` are also accepted; this spelling is a
-read-only compatibility alias. Conflicting cutoff fields are rejected.
-Unversioned records with only `cutoff` are deliberately rejected because old
-Tcc caches used that name for MeV offsets. Convert those in Tcc2DDpi before
-calling this package; do not simply relabel their units. Tcc-specific channel
-types and historical coupling defaults likewise remain downstream.
+## Serialization
 
-## Dispersion integral
+```julia
+channel_record = obj2nt(channel)
+restored_channel = constructchannel(channel_record)
 
-`dispersive(channel, m; regulator=1e-9, rtol=sqrt(eps(Float64)), atol=0)`
-evaluates the once-subtracted dispersion integral. Real masses approach the
-upper rim through `m + regulator*im` GeV; complex masses are used directly.
-`rtol` and `atol` control quadrature accuracy.
+mass_grid_record = obj2nt(density)
+restored_density = interpolated(mass_grid_record)
+```
 
-See [the dispersion method and accuracy controls](docs/dispersion.md) for the
-integral definition, parameter meanings, and convergence guidance.
+Records are JSON-compatible NamedTuples; readers also accept dictionaries and
+ignore nested key order. Interpolated records preserve knots, coefficients,
+cutoff, and matching normalization without resampling. Photon couplings are
+stored explicitly.
+
+See [the serialization format](docs/serialization.md) for supported lineshapes,
+schema fields, and legacy-record conversion requirements.
+
+## Models and extensions
+
+`πDD` and `γDD` describe two resonant topologies, `A = A12 + A13`, for a
+vector–pseudoscalar system in an S wave. The pion model contains P-wave resonance
+decays. Custom channels subtype `AbstractxDD`; the interfaces for their masses,
+matrix elements, and Dalitz mappings are defined in
+[`src/abstractxdd.jl`](src/abstractxdd.jl).
+
+The covariant models are described in:
+
+- [Study of the doubly charmed tetraquark](https://inspirehep.net/literature/1915358)
+- [Effective-range expansion of the doubly charmed tetraquark](https://inspirehep.net/literature/2048996)
