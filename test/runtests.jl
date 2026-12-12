@@ -207,3 +207,5 @@ end
 include("test-serialization.jl")
 include("test-interpolation.jl")
 include("test-dispersion.jl")
+
+include("test-lineshapes.jl")
