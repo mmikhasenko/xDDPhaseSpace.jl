@@ -1,0 +1,122 @@
+using Test, xDDPhaseSpace, QuadGK
+const PS = xDDPhaseSpace
+
+@testset "Transported Dalitz contours" begin
+    ms = (m1 = 0.13957039, m2 = 1.86483, m3 = 1.86483)
+    r = BW(m = 2.0102558, Γ = 83.4e-6)
+    d = πDD(ms, r, r)
+    m0 = r.m + ms.m3
+    m = m0 + 0.0005 - 0.001im
+    t = PS._topology(d, 3)
+    # Independent reference from separated two-dimensional cubature.
+    ref = (2.82470967 - 1.70904965im)*1e-4
+    @test ρ_thr(d, m) ≈ ref rtol=2e-7
+    @test ρ_thr(d, conj(m)) ≈ conj(ref) rtol=2e-7
+    for δ in (0.0006, 0.001, 0.0015)
+        @test 2*PS._hook(t, m, 1e-8; corner = r.m+δ) ≈ ref rtol=2e-7
+    end
+    # Compare winding with independent directed segment crossings. The last
+    # hook crosses twice, so checking just the final winding misses the error.
+    a = complex(r.m+0.0015)
+    b = m-ms.m3
+    winding = Int[]
+    previous = 0.0
+    count = 0
+    for (from, to) in ((complex(ms.m1+ms.m2), a), (a, b))
+        xs, angles = PS._phase_table(t, m^2, from, to)
+        angles .+= 2π*round((previous-first(angles))/(2π))
+        previous = last(angles)
+        for (x, θ) in zip(xs[2:(end-1)], angles[2:(end-1)])
+            l, h = PS._bounds(t, m^2, from+x*(to-from))
+            push!(winding, round(Int, (θ-angle((h-t.upper)/(l-t.upper)))/(2π)))
+        end
+        positions = map(range(1e-8, 1-1e-8, length = 2001)) do x
+            l, h = PS._bounds(t, m^2, from+x*(to-from))
+            (t.upper-l)/(h-l)
+        end
+        for (y1, y2) in zip(positions, positions[2:end])
+            if imag(y1)*imag(y2)<0 && 0<real(y1)<1
+                count += 1
+            end
+        end
+    end
+    @test count == 2
+    @test maximum(abs, winding) == 1
+    @test sum(abs, diff(winding)) == 2
+    @test first(winding) == last(winding) == 0
+    @test_throws DomainError PS._hook(
+        t,
+        m,
+        1e-7;
+        corner = real(sqrt(t.p)) +
+                 (real(b)-real(sqrt(t.p)))*imag(sqrt(t.p))/(imag(sqrt(t.p))-imag(b)),
+    )
+
+    # Replacing the hook by a straight segment changes the enclosed pole
+    # only in the deeper example.
+    for z in (m0+0.0005-0.00004im, m)
+        straight = PS._integrate_hook(t, z, [complex(ms.m1+ms.m2), z-ms.m3], 1e-8)
+        correction = z == m ? PS._cycle(t, z, 1e-8) : 0
+        @test straight-correction ≈ PS._hook(t, z, 1e-8) rtol=1e-7
+    end
+    @test_throws ArgumentError ρ_thr(d, m; rtol = 0)
+    # Same mass, distinct deformations around the outer pole.
+    bp = first(branch_points(d))
+    z = real(bp) - 0.001im
+    right = PS._hook(t, z, 1e-8; corner = r.m+0.0006)
+    left = PS._hook(t, z, 1e-8; corner = r.m-0.0006)
+    jump = cut_discontinuity(d, z)
+    @test 2*(right-left) ≈ jump rtol=1e-7
+    @test jump ≈ (2.25159157071-2.12049694945im)*1e-4 rtol=1e-7
+    @test_throws DomainError cut_discontinuity(d, m)
+    @test_throws DomainError continue_density(d, [bp^2])
+    @test_throws DomainError continue_density(d, [bp^2-5e-5, bp^2+5e-5])
+    @test_throws ArgumentError continue_density(d, [m^2]; rtol=Inf)
+    @test_throws ArgumentError continue_density(d, [m^2, conj(m)^2])
+
+    @testset "Two turns with $(typeof(shape))" for shape in (
+        r,
+        BW_Swave(m = r.m, g = 0.047, ma = ms.m1, mb = ms.m2),
+    )
+        ch = πDD(ms, shape, shape)
+        center = first(branch_points(ch))
+        @test ρ_thr(ch, real(m)-1e-10im) ≈ ρ_thr(ch, real(m)) rtol=3e-5
+        zcut = center-1e-5im
+        Δ = cut_discontinuity(ch, zcut)
+        @test ρ_thr(ch, zcut+1e-10)-ρ_thr(ch, zcut-1e-10) ≈ Δ rtol=1e-5
+        @test cut_discontinuity(ch, conj(zcut)) ≈ conj(Δ)
+        # Approach each rim from the adjacent sheet, starting on the other
+        # side of the ray. Crossing back must reverse the jump.
+        rims = [(zcut+1e-10)^2, (zcut-1e-10)^2]
+        opposite = last(continue_density(ch,reverse(rims))) - last(continue_density(ch,rims))
+        @test opposite ≈ -Δ rtol=1e-5
+        @test cut_discontinuity(ch, center-4e-9im)/cut_discontinuity(ch, center-1e-9im) ≈ 2 rtol=1e-4
+        # The path is sampled in s. Test analyticity on the double cover by
+        # checking that negative Fourier modes vanish, including at the seam.
+        n = 32
+        path = [center^2 + 7e-5*cispi(2*(j+0.25)/n) for j = 0:2n]
+        vals = continue_density(ch, path)
+        @test vals[1] ≈ ρ_thr(ch, sqrt(path[1]))
+        @test abs(vals[n+1]-vals[1]) > 0.1abs(vals[1])
+        @test vals[end] ≈ vals[1] rtol=1e-8
+        @test continue_density(ch, conj.(path)) ≈ conj.(vals)
+        @test continue_density(ch, path[1:2:end]) ≈ vals[1:2:end] rtol=1e-7
+        @test continue_density(ch, reverse(path)) ≈ reverse(vals) rtol=1e-7
+        for k = 1:4
+            @test abs(sum(vals[j+1]*cispi(k*j/n) for j = 0:(2n-1))) < 1e-6*sum(abs, vals)
+        end
+        control = [center^2 + 1e-4 + 2e-5*cispi(j/4) for j = 0:8]
+        @test last(continue_density(ch, control)) ≈ ρ_thr(ch, sqrt(first(control)))
+    end
+
+    neutral = BW(m = 2.00685, Γ = 55.2e-6)
+    for ch in (
+        πDD((m1 = 0.1349768, m2 = 1.86965, m3 = ms.m3), r, neutral),
+        γDD((m1 = 0.0, m2 = 1.86965, m3 = ms.m3), r, neutral, 2.3, -0.8),
+    )
+        @test ρ_thr(ch, real(m)-1e-10im) ≈ ρ_thr(ch, real(m)) rtol=3e-5
+        @test ρ_thr(ch, conj(m)) ≈ conj(ρ_thr(ch, m))
+        z = first(branch_points(ch))-1e-5im
+        @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ cut_discontinuity(ch, z) rtol=1e-4
+    end
+end

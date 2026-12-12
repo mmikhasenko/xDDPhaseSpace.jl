@@ -32,13 +32,17 @@ end
 
 function ρ_thr(d::AbstractxDD, m::Complex)
     integrand(x, f) = f[1:2] .= reim(integrand_mapped_thr(d, m^2, x))
-    v = cuhre(integrand, 2, 2)[1]
+    result = cuhre(integrand, 2, 2)
+    result.fail == 0 || @warn "Cuhre did not converge" error=result.error evaluations=result.neval maxlog=1
+    v = result.integral
     complex(v...) / (8π)^2
 end
 
 function ρ_thr(d::AbstractxDD, m::Real)
     m <= sum(masses(d)) && return 0.0
     integrand(x, f) = f[1] = real(integrand_mapped_thr(d, m^2, x))
-    v = cuhre(integrand, 2, 1)[1]
+    result = cuhre(integrand, 2, 1)
+    result.fail == 0 || @warn "Cuhre did not converge" error=result.error evaluations=result.neval maxlog=1
+    v = result.integral
     v[1] / (8π)^2
 end
