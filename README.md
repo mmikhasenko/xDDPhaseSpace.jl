@@ -46,6 +46,12 @@ photon_channel = γDD((m1 = 0.0, m2 = mD, m3 = mD), R0, R0, μ0, -μ0)
 For real masses, `ρ_thr` is zero at and below the three-body threshold.
 `ρ_tb` provides the corresponding two-body density.
 
+For complex pion and photon channels, `ρ_thr` places each lower resonance
+pole on its own outer contour and reflects the result for upper-half-plane
+masses. Use `cut_discontinuity` for the right-minus-left jump at a complex
+mass and `continue_density` for a path in squared energy. See the
+[local continuation example and line-shape contract](docs/continuation.md).
+
 ## Interpolation and dispersion
 
 ```julia
