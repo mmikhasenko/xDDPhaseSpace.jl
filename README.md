@@ -48,8 +48,8 @@ For real masses, `ρ_thr` is zero at and below the three-body threshold.
 
 For complex pion and photon channels, `ρ_thr` places each lower resonance
 pole on its own outer contour and reflects the result for upper-half-plane
-masses. Use `cut_discontinuity` for the right-minus-left jump at a complex
-mass and `continue_density` for a path in squared energy. See the
+masses. For a single complex threshold, `ρ_thr(d, m) + discontinuity(d, m)`
+gives the adjacent sheet. Use `continue_density` for a path in squared energy. See the
 [local continuation example and line-shape contract](docs/continuation.md).
 
 ## Interpolation and dispersion

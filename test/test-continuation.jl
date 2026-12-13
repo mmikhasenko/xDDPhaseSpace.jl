@@ -96,6 +96,19 @@ const PS = xDDPhaseSpace
         n = 32
         path = [center^2 + 7e-5*cispi(2*(j+0.25)/n) for j = 0:2n]
         vals = continue_density(ch, path)
+        # Reconstruct both turns point by point, switching at the downward
+        # ray. The second turn uses the complementary choice at every point.
+        for j in 1:n
+            mass = sqrt(path[j])
+            base = ρ_thr(ch, mass)
+            δ = discontinuity(ch, mass)
+            crossed = (j-1+0.25)/n > 0.75
+            @test vals[j] ≈ (crossed ? base+δ : base) rtol=1e-7
+            @test vals[j+n] ≈ (crossed ? base : base+δ) rtol=1e-7
+        end
+        @test discontinuity(ch, zcut) ≈ -Δ
+        @test discontinuity(ch, conj(zcut)) ≈ -conj(Δ)
+        @test discontinuity(ch, center) == 0
         @test vals[1] ≈ ρ_thr(ch, sqrt(path[1]))
         @test abs(vals[n+1]-vals[1]) > 0.1abs(vals[1])
         @test vals[end] ≈ vals[1] rtol=1e-8
@@ -116,7 +129,13 @@ const PS = xDDPhaseSpace
     )
         @test ρ_thr(ch, real(m)-1e-10im) ≈ ρ_thr(ch, real(m)) rtol=3e-5
         @test ρ_thr(ch, conj(m)) ≈ conj(ρ_thr(ch, m))
-        z = first(branch_points(ch))-1e-5im
+        @test_throws ArgumentError discontinuity(ch, m)
+        @test_throws ArgumentError discontinuity(ch, m, 1.0)
+        b1 = first(branch_points(ch))
+        loop = [b1^2 + 7e-5*cispi((j+0.25)/4) for j in 0:8]
+        both = continue_density(ch, loop)
+        @test last(both)-first(both) ≈ discontinuity(ch, sqrt(first(loop)), b1) rtol=1e-7
+        z = b1-1e-5im
         @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ cut_discontinuity(ch, z) rtol=1e-4
     end
 end

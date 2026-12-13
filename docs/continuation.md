@@ -14,20 +14,39 @@ ms = (m1=0.13957039, m2=1.86483, m3=1.86483)
 r = BW(m=2.0102558, Γ=83.4e-6)
 d = πDD(ms, r, r)
 b = first(branch_points(d))              # complex mass, GeV
-jump = cut_discontinuity(d, b - 1e-5im)  # right rim minus left rim
+m = b + 1e-5
+reference = ρ_thr(d, m)
+adjacent = reference + discontinuity(d, m)
 
 # continue_density takes ordered squared energies in GeV².
 s = [b^2 + 7e-5 * cispi((j+0.25)/16) for j in 0:64]
 values = continue_density(d, s)
-values[[1,33,65]]                        # start, one turn, two turns
+mstart = sqrt(first(s))
+@assert values[33] ≈ values[1] + discontinuity(d, mstart)
+@assert values[65] ≈ values[1]
 ```
+
+The cut runs down from `b` in the mass plane. The reflected cut runs up.
+At a given mass, `discontinuity(d, m)` returns the adjacent value minus
+the reference value. Add it between the first and second crossings of the
+cut. After the second crossing use the reference value again. For distinct
+thresholds use `discontinuity(d, m, b)` with the desired entry of
+`branch_points(d)`. Coincident thresholds contribute together.
+
+The sign depends on the reference rim. At `z = b - 1e-5im`,
+`cut_discontinuity(d, z)` is the oriented right-minus-left jump. The
+reference at the cut is the right rim, so the additive correction there
+is its negative. On the left rim the correction has the opposite sign.
 
 ![Two turns in squared energy give one closed density curve](two-turns.png)
 
 The initial value uses the hook prescription. As the path winds around
 the threshold, the endpoint root changes sign. The blue and orange curves
-show the two consecutive turns. Only their union closes. The [plot script](two-turns.jl)
-uses Plots and LaTeXStrings in addition to this package.
+show the two consecutive turns. The dashed curve below is the reference
+value evaluated without tracking the crossings. The [plot script](two-turns.jl)
+reconstructs the continuous curve by adding the discontinuity between
+crossings and compares every sample with `continue_density`. It uses Plots,
+LaTeXStrings and Poppler's `pdftoppm`.
 
 ## Contract for a resonant pair
 
