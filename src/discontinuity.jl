@@ -13,19 +13,12 @@ function _cycle(t, m, rtol)
     2π*im*_norm(m^2)*pole_residue(t.outer)*_inner(t, m^2, q, 0.0, rtol)
 end
 
-# The hook uses a downward cut. The endpoint formula in _bounds uses the
-# principal sqrt(m-b). Compare the transported root with both conventions.
-function _hookroot(m, b)
-    z = m-b
-    real(z) < 0 && imag(z) < 0 ? -sqrt(z) : sqrt(z)
-end
-
-# The pole cycle changes orientation when the hook root and the principal
-# root used for the residue endpoints are on opposite branches.
+# The hook cuts downward, while the residue bounds use the principal root.
+# Their signs differ only in the lower-left quadrant relative to the branch.
 function _difference(t, m, rtol)
-    b = t.threshold
-    m == b && return zero(complex(m))
-    orientation = real(_hookroot(m, b) / sqrt(complex(m-b))) < 0 ? -1 : 1
+    z = m - t.threshold
+    iszero(z) && return zero(complex(m))
+    orientation = real(z) < 0 && imag(z) < 0 ? -1 : 1
     orientation * _cycle(t, complex(m), rtol)
 end
 

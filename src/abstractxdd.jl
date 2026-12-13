@@ -30,6 +30,9 @@ function integrand_mapped_thr(d::AbstractxDD, s, x)
     return decay_matrix_element_squared(d, s, σ3, σ2) / (2π * s) * jac
 end
 
+_check_rtol(rtol) = isfinite(rtol) && rtol > 0 ||
+    throw(ArgumentError("rtol must be finite and positive"))
+
 function ρ_thr(d::AbstractxDD, m::Complex; rtol = Cuba.RTOL)
     _check_rtol(rtol)
     integrand(x, f) = f[1:2] .= reim(integrand_mapped_thr(d, m^2, x))

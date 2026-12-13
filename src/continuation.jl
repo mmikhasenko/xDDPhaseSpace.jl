@@ -19,14 +19,14 @@ for an absent resonance. Pass an active entry to `discontinuity`.
 branch_points(d::Union{πDD,γDD}) = map(pair -> pair.threshold, _pairs(d))
 
 function _topology(pair)
-    p, h = pair.p, pair.other
-    for z in (p, h)
+    for z in (pair.p, pair.other)
         isnothing(z) ||
             (isfinite(z) && imag(z) < 0) ||
             throw(ArgumentError("expected a simple lower half-plane pole"))
     end
-    upper = isnothing(h) ? nothing : conj(h)
-    residue = isnothing(h) ? 0.0 : conj(pole_residue(pair.inner))
+    # The inner factor is Jᴵ, so reflect both pole and residue.
+    upper = isnothing(pair.other) ? nothing : conj(pair.other)
+    residue = isnothing(upper) ? 0.0 : conj(pole_residue(pair.inner))
     return (; pair..., upper, residue)
 end
 
@@ -38,11 +38,15 @@ function _kernel(t, s, u, v, upper_outer, upper_inner)
     d, k = t.d, t.k
     x, y = k == 3 ? (u, v) : (v, u)
     kin = (; s, s12 = x, s13 = y, msq = d.ms^2)
-    a, b = (upper_outer, 1), (upper_inner, 0)
+    # Extract the coefficient of the outer Jᴵᴵ from the real-axis kernel.
+    # Each tuple is (Jᴵ, Jᴵᴵ). Only the outer Jᴵᴵ multiplies this row.
+    outer, inner = (upper_outer, 1), (upper_inner, 0)
     if d isa πDD
-        return k == 3 ? πDD_𝔐²_nonana3(kin, a, b) : πDD_𝔐²_nonana2(kin, b, a)
+        k == 3 && return πDD_𝔐²_nonana3(kin, outer, inner)
+        return πDD_𝔐²_nonana2(kin, inner, outer)
     end
-    k == 3 ? γDD_𝔐²_nonana3(kin, a, b, d.μ12, d.μ13) : γDD_𝔐²_nonana2(kin, b, a, d.μ12, d.μ13)
+    k == 3 && return γDD_𝔐²_nonana3(kin, outer, inner, d.μ12, d.μ13)
+    γDD_𝔐²_nonana2(kin, inner, outer, d.μ12, d.μ13)
 end
 
 function _checked_integral(f, a, b, rtol; atol = 1e-13)
@@ -50,6 +54,12 @@ function _checked_integral(f, a, b, rtol; atol = 1e-13)
     isfinite(value) && err <= max(atol, rtol*abs(value)) ||
         error("contour quadrature failed to converge (estimated error $err)")
     value
+end
+
+# Bound the change in each endpoint ray relative to its distance from the pole.
+function _needs_refinement(left, mid, right)
+    step = max(abs(left-mid), abs(right-mid))
+    step > 0.35 * min(abs(left), abs(mid), abs(right))
 end
 
 # The lifted angle is tabulated before quadrature, whose samples can arrive in
@@ -67,12 +77,7 @@ function _phase_table(t, s, a, b)
     function advance(x, y, left, right, depth)
         mid = (x+y)/2
         center = rays(mid)
-        if any(
-            i ->
-                max(abs(left[i]-center[i]), abs(right[i]-center[i])) >
-                0.35min(abs(left[i]), abs(center[i]), abs(right[i])),
-            1:2,
-        )
+        if any(i -> _needs_refinement(left[i], center[i], right[i]), 1:2)
             depth < 48 || throw(DomainError(mid, "unresolved endpoint near pole"))
             advance(x, mid, left, center, depth+1)
             advance(mid, y, center, right, depth+1)
@@ -89,6 +94,13 @@ function _phase_table(t, s, a, b)
     xs, phases
 end
 
+# Pick the logarithm closest to the phase carried along the outer path.
+function _continuous_log(z, phase)
+    θ = angle(z)
+    turns = round(Int, (phase-θ)/(2π))
+    log(abs(z)) + im*(θ + 2π*turns)
+end
+
 # Subtract the inner pole before quadrature, then restore its logarithm on
 # the transported branch. An extra turn contributes exactly 2πi times res.
 function _inner(t, s, q, phase, rtol)
@@ -100,11 +112,8 @@ function _inner(t, s, q, phase, rtol)
     p = t.upper
     isnothing(p) && return _checked_integral(f, a, b, rtol)
     r = _kernel(t, s, u, p, 0, t.residue)
-    z = (b-p)/(a-p)
-    θ = angle(z)
-    turns = round(Int, (phase-θ)/(2π))
-    logarithm = log(abs(z)) + im*(θ + 2π*turns)
-    # A divided difference avoids evaluating either singular summand at p.
+    logarithm = _continuous_log((b-p)/(a-p), phase)
+    # Use symmetric samples near p to avoid subtracting two large pole terms.
     regular(v) = f(v) - r/(v-p)
     function smooth(v)
         abs(v-p) > 1e-8*abs(p) && return regular(v)
@@ -149,72 +158,8 @@ function _integrate_hook(t, m, corners, rtol)
     _norm(s)*total
 end
 
-# A running width has a threshold touch at the lower inner boundary.
-# Set the inner pair to its threshold to obtain the corresponding outer q.
-_has_cut(::Union{BW,BW_norm,ZeroBW,NamedTuple{(:m, :Γ)}}) = false
-_has_cut(r) = true
-function _touch(t, s)
-    a, b, c = t.d.ms[1], t.d.ms[5-t.k], t.d.ms[t.k]
-    sqrt(a^2 + b^2 + a/(a+c)*(s-(a+c)^2-b^2))
-end
-
-# Invert the Dalitz boundary at the inner upper pole. The two solutions
-# are logarithmic branch points in the outer pair mass q.
-function _projected(t, m)
-    bounds = t.k == 3 ? σ3of2_pm : σ2of3_pm
-    sqrt.(bounds(t.upper, t.d.ms^2, m^2))
-end
-
-# Keep each projected endpoint on its physical side of the outgoing hook.
-# Only handle isolated crossings within a leg. Confine the deformation to
-# a strip that excludes the outer pole and the other projected endpoint.
-function _avoid_endpoints!(points, t, m)
-    isnothing(t.upper) && return
-    initial, current = _projected(t, real(m)), _projected(t, m)
-    for i in (length(points)-2):-1:1
-        a, b = points[i], points[i+1]
-        a == b && continue
-        offsets = map(q -> (q-a)/(b-a), current)
-        # Insert from right to left so both detours retain contour order.
-        for j in (real(offsets[1]) > real(offsets[2]) ? (1, 2) : (2, 1))
-            side = sign(imag(initial[j]))
-            z = offsets[j]
-            x = real(z)
-            0 < x < 1 && side*imag(z) <= 0 || continue
-            gap = min(x, 1-x, abs(x-real(offsets[3-j])))
-            if !isnothing(t.p)
-                gap = min(gap, abs(x-real((sqrt(t.p)-a)/(b-a))))
-            end
-            side != 0 && gap > 64eps() || throw(DomainError(m, "unresolved projected endpoint"))
-            h = min(gap/3, abs(imag(t.upper))/(2abs(sqrt(t.upper))*abs(b-a)))
-            detour = (x-h, z-im*side*h, x+h)
-            splice!(points, i+1:i, [a+u*(b-a) for u in detour])
-        end
-    end
-end
-
 function _hook(t, m, rtol; corner = nothing)
-    ms = t.d.ms
-    start = complex(ms[1]+ms[5-t.k])
-    stop = m-ms[t.k]
-    turn = isnothing(corner) ? real(stop) : corner
-    if isnothing(corner) && !isnothing(t.p)
-        pole = sqrt(t.p)
-        # Keep a finite separation on the selected side of the downward ray.
-        δ = real(m-(ms[t.k]+pole))
-        gap = min(-imag(pole)/4, (real(stop)-real(start))/8)
-        if abs(δ) < gap && imag(stop) < imag(pole)
-            turn = real(pole) + (δ < 0 ? -gap : gap)
-        end
-    end
-    points = [start, complex(turn), stop]
-    if _has_cut(t.inner) && ms[1] > 0
-        touch = _touch(t, m^2)
-        real(start) < real(touch) < real(stop) ||
-            throw(DomainError(m, "threshold touch outside the local continuation region"))
-        insert!(points, 2, touch)
-    end
-    isnothing(corner) && _avoid_endpoints!(points, t, m)
+    points = _hook_points(t, m, corner)
     _integrate_hook(t, m, points, rtol)
 end
 
@@ -223,9 +168,13 @@ function _density(d, m, rtol)
     sum(_hook(_topology(pair), m, rtol) for pair in _pairs(d))
 end
 
-_check_rtol(rtol) = isfinite(rtol) && rtol > 0 ||
-    throw(ArgumentError("rtol must be finite and positive"))
+"""
+    ρ_thr(d::Union{πDD,γDD}, m::Complex; rtol)
 
+Evaluate the density at mass `m` in GeV. A real-valued argument uses physical
+cubature. Below the real axis each lower pole has its own outer contour.
+Above it the result is reflected. Add `discontinuity` for the adjacent sheet.
+"""
 function ρ_thr(d::Union{πDD,γDD}, m::Complex; rtol = isreal(m) ? Cuba.RTOL : 2e-7)
     _check_rtol(rtol)
     isreal(m) && return complex(ρ_thr(d, real(m); rtol))

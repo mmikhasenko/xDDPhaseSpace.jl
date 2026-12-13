@@ -5,6 +5,41 @@ Dalitz integral. At complex mass the package separates the two isobar
 contributions. Each uses its own pair mass as the outer variable. Complex
 arguments to interpolated channels go directly to the underlying model.
 
+## Why two integrals?
+
+Let $u=s_{12}$ and $v=s_{13}$. Group the pion integrand by the factor
+$J^{II}$ carrying the lower pole. Suppressing a common normalization gives
+
+```math
+\begin{aligned}
+\mathcal I_{12} &= J^{II}_{12}(u)
+    \left[A J^I_{12}(u) + C J^I_{13}(v)\right], \\
+\mathcal I_{13} &= J^{II}_{13}(v)
+    \left[B J^I_{13}(v) + C J^I_{12}(u)\right].
+\end{aligned}
+```
+
+The sum contains both diagonal terms and both interference terms. Each
+row puts its lower pole in the outer integral. Only the interference term
+can have an inner resonance pole, and that pole lies above the axis.
+The photon kernel uses the same grouping with its own weights and couplings.
+
+| Selected mass | Outer squared mass | Spectator | Interference partner inside |
+| --- | --- | --- | --- |
+| `sqrt(pole_position(d.R12)) + d.ms.m3` | `σ₃ = s₁₂` | 3 | `Jᴵ(σ₂, d.R13)` |
+| `sqrt(pole_position(d.R13)) + d.ms.m2` | `σ₂ = s₁₃` | 2 | `Jᴵ(σ₃, d.R12)` |
+
+For the first row, replace $J^{II}_{12}$ by its residue at $u=p_{12}$
+and integrate the bracket between the Dalitz limits at that pole. The
+correction on the right rim is this integral times $2\pi i$ and the
+normalization. The second row exchanges the roles of the pairs.
+Identical resonances still interfere because their arguments differ.
+
+[The independent check](../test/distinct-branches.jl) integrates the
+full matrix element on a small circle in the selected invariant at fixed
+inner bounds. It also compares the correction to the two rim limits of
+the full density and follows two turns around each branch point.
+
 ## Follow an isolated threshold
 
 ```julia
@@ -36,12 +71,13 @@ across the cut.
 
 For distinct thresholds, choose the isobar whose branch point you circle.
 The entries of `branch_points(d)` are complex masses in GeV for the 12
-and 13 pairs, respectively. An inactive pair gives `nothing`. Coincident
-thresholds contribute together.
+and 13 pairs, respectively. An inactive pair gives `nothing`.
 
 ```julia
-threshold12, threshold13 = branch_points(d)
-ρ_other12(m) = ρ_thr(d, m) + discontinuity(d, m, threshold12)
+ms0 = (m1=0.1349768, m2=1.86965, m3=1.86483)
+d0 = πDD(ms0, r, BW(m=2.00685, Γ=55.2e-6))
+threshold12, threshold13 = branch_points(d0)
+ρ_other12(m) = ρ_thr(d0, m) + discontinuity(d0, m, threshold12)
 ```
 
 Pass the returned complex mass unchanged. The comparison is exact. A
@@ -58,37 +94,6 @@ value evaluated without tracking the crossings. The [plot script](two-turns.jl)
 reconstructs the continuous curve by adding the discontinuity between
 crossings. It uses Plots,
 LaTeXStrings and Poppler's `pdftoppm`.
-
-## Which residue contributes?
-
-The channel owns both line shapes. The threshold selects the outer pair.
-Julia dispatches on the line-shape objects when evaluating the partners,
-pole positions and residues. Two instances of the same type can therefore
-have different masses and widths.
-
-| Selected mass | Outer squared mass | Spectator | Interference partner inside |
-| --- | --- | --- | --- |
-| `sqrt(pole_position(d.R12)) + d.ms.m3` | `σ₃ = s₁₂` | 3 | `Jᴵ(σ₂, d.R13)` |
-| `sqrt(pole_position(d.R13)) + d.ms.m2` | `σ₂ = s₁₃` | 2 | `Jᴵ(σ₃, d.R12)` |
-
-For example, write the part of the pion integrand with the lower 12 pole as
-
-```math
-J^{II}_{12}(u) \left[A(u,v)J^I_{12}(u)+C(u,v)J^I_{13}(v)\right].
-```
-
-Here the common normalization is suppressed. At the lower pole
-`u = p₁₂`, replace the first factor by its residue and integrate the
-bracket over the inner Dalitz interval evaluated at that pole. Multiply
-by the normalization and the oriented pole cycle (positive `2πi` on
-the right rim). The other term has its lower pole in `v` and contributes
-to the other threshold. Both line shapes still enter the interference.
-The photon kernel uses its own kinematic weights and both couplings.
-
-[The independent check](../test/distinct-branches.jl) integrates the
-full matrix element on a small circle in the selected invariant at fixed
-inner bounds. It also compares the correction to the two rim limits of
-the full density and follows two turns around each branch point.
 
 ## Contract for a resonant pair
 

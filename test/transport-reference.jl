@@ -1,10 +1,13 @@
 # Test-only cross-check for the explicit sheet choices in the two-turn example.
 # Lift the endpoint root along the s path without using the known crossing angles.
+# Rotate the principal cut to the downward ray independently of _difference.
+reference_root(m, b) = cispi(0.25) * sqrt(-im * (m-b))
+
 function _transport(t, masses, rtol)
     isnothing(t.p) && return [PS._hook(t, m, rtol) for m in masses]
     b = t.d.ms[t.k]+sqrt(t.p)
     mprev = first(masses)
-    root = PS._hookroot(mprev, b)
+    root = reference_root(mprev, b)
     values = similar(masses, ComplexF64)
     for (i, m) in enumerate(masses)
         # Lift the endpoint factor along the supplied s segment. The second
@@ -16,7 +19,7 @@ function _transport(t, masses, rtol)
         abs(Δ) < π-1e-9 || throw(DomainError(m, "path crosses a branch point"))
         root *= sqrt(abs((m-b)/(mprev-b))) * cis((Δ-angle((m+b)/(mprev+b)))/2)
         values[i] = PS._hook(t, m, rtol)
-        chart = PS._hookroot(m, b)
+        chart = reference_root(m, b)
         if real(root/chart) < 0
             # The difference between the two outer contours is a pole cycle.
             values[i] += PS._difference(t, m, rtol)
