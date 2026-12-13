@@ -1,17 +1,33 @@
 # Work in the lower half-plane. The upper chart is its Schwarz reflection.
 # k is the spectator index. q is the outer pair mass, v the inner invariant.
-function _topology(d, k)
-    outer, inner = k == 3 ? (d.R12, d.R13) : (d.R13, d.R12)
-    p = pole_position(outer)
-    h = pole_position(inner)
+function _pairs(d)
+    p12, p13 = pole_position(d.R12), pole_position(d.R13)
+    function pair(k, outer, inner, p, other)
+        threshold = isnothing(p) ? nothing : d.ms[k] + sqrt(p)
+        (; d, k, outer, inner, p, other, threshold)
+    end
+    (pair(3, d.R12, d.R13, p12, p13), pair(2, d.R13, d.R12, p13, p12))
+end
+
+"""
+    branch_points(d)
+
+Lower complex masses in GeV for pairs (12, 13), in that order. Each is
+the square root of the pair pole plus its spectator mass, or `nothing`
+for an absent resonance. Pass an active entry to `discontinuity`.
+"""
+branch_points(d::Union{πDD,γDD}) = map(pair -> pair.threshold, _pairs(d))
+
+function _topology(pair)
+    p, h = pair.p, pair.other
     for z in (p, h)
         isnothing(z) ||
             (isfinite(z) && imag(z) < 0) ||
             throw(ArgumentError("expected a simple lower half-plane pole"))
     end
     upper = isnothing(h) ? nothing : conj(h)
-    residue = isnothing(h) ? 0.0 : conj(pole_residue(inner))
-    return (; d, k, outer, inner, p, upper, residue)
+    residue = isnothing(h) ? 0.0 : conj(pole_residue(pair.inner))
+    return (; pair..., upper, residue)
 end
 
 _bounds(t, s, q) = t.k == 3 ? σ2of3_pm(q^2, t.d.ms^2, s) : σ3of2_pm(q^2, t.d.ms^2, s)
@@ -142,6 +158,41 @@ function _touch(t, s)
     sqrt(a^2 + b^2 + a/(a+c)*(s-(a+c)^2-b^2))
 end
 
+# Invert the Dalitz boundary at the inner upper pole. The two solutions
+# are logarithmic branch points in the outer pair mass q.
+function _projected(t, m)
+    bounds = t.k == 3 ? σ3of2_pm : σ2of3_pm
+    sqrt.(bounds(t.upper, t.d.ms^2, m^2))
+end
+
+# Keep each projected endpoint on its physical side of the outgoing hook.
+# Only handle isolated crossings within a leg. Confine the deformation to
+# a strip that excludes the outer pole and the other projected endpoint.
+function _avoid_endpoints!(points, t, m)
+    isnothing(t.upper) && return
+    initial, current = _projected(t, real(m)), _projected(t, m)
+    for i in (length(points)-2):-1:1
+        a, b = points[i], points[i+1]
+        a == b && continue
+        offsets = map(q -> (q-a)/(b-a), current)
+        # Insert from right to left so both detours retain contour order.
+        for j in (real(offsets[1]) > real(offsets[2]) ? (1, 2) : (2, 1))
+            side = sign(imag(initial[j]))
+            z = offsets[j]
+            x = real(z)
+            0 < x < 1 && side*imag(z) <= 0 || continue
+            gap = min(x, 1-x, abs(x-real(offsets[3-j])))
+            if !isnothing(t.p)
+                gap = min(gap, abs(x-real((sqrt(t.p)-a)/(b-a))))
+            end
+            side != 0 && gap > 64eps() || throw(DomainError(m, "unresolved projected endpoint"))
+            h = min(gap/3, abs(imag(t.upper))/(2abs(sqrt(t.upper))*abs(b-a)))
+            detour = (x-h, z-im*side*h, x+h)
+            splice!(points, i+1:i, [a+u*(b-a) for u in detour])
+        end
+    end
+end
+
 function _hook(t, m, rtol; corner = nothing)
     ms = t.d.ms
     start = complex(ms[1]+ms[5-t.k])
@@ -163,12 +214,13 @@ function _hook(t, m, rtol; corner = nothing)
             throw(DomainError(m, "threshold touch outside the local continuation region"))
         insert!(points, 2, touch)
     end
+    isnothing(corner) && _avoid_endpoints!(points, t, m)
     _integrate_hook(t, m, points, rtol)
 end
 
 function _density(d, m, rtol)
     real(m) > sum(d.ms) || throw(DomainError(m, "start above the three-body threshold"))
-    sum(_hook(_topology(d, k), m, rtol) for k in (3, 2))
+    sum(_hook(_topology(pair), m, rtol) for pair in _pairs(d))
 end
 
 _check_rtol(rtol) = isfinite(rtol) && rtol > 0 ||

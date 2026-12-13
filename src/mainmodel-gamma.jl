@@ -43,9 +43,6 @@ decay_matrix_element_squared(d::γDD, s, σ3, σ2) = covertapply(
     σ2,
 )
 
-branch_points(d::γDD) =
-    (_branch_mass(d.R12, d.ms[3]), _branch_mass(d.R13, d.ms[2]))
-
 function ρ_tb(d::γDD, m::Real)
     mR, mB = d.R13.m, d.ms.m2
     m <= mR + mB ? 0.0 : sqrt(λ(m^2, mR^2, mB^2)) / m^2

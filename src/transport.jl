@@ -22,7 +22,8 @@ end
 
 # The pole cycle changes orientation when the hook root and the principal
 # root used for the residue endpoints are on opposite branches.
-function _difference(t, m, b, rtol)
+function _difference(t, m, rtol)
+    b = t.threshold
     m == b && return zero(complex(m))
     orientation = real(_hookroot(m, b) / sqrt(complex(m-b))) < 0 ? -1 : 1
     orientation * _cycle(t, complex(m), rtol)
@@ -33,7 +34,7 @@ end
 
 Add this to `ρ_thr(d, m)` to reach the adjacent sheet around the isolated
 branch point `threshold`. Both `m` and `threshold` are masses in GeV. Supply a value from
-`branch_points(d)` when the lower thresholds are distinct. Coincident poles
+`branch_points(d)` when the lower thresholds are distinct. Coincident thresholds
 contribute together. Upper-half-plane masses use the reflected threshold.
 
 The difference is defined off the cut too. On the right rim it equals
@@ -43,10 +44,9 @@ function discontinuity(d::Union{πDD,γDD}, m::Number, threshold::Number; rtol =
     _check_rtol(rtol)
     imag(m) > 0 && return conj(discontinuity(d, conj(m), threshold; rtol = rtol))
     real(m) > sum(d.ms) || throw(DomainError(m, "expected a mass above threshold"))
-    points = branch_points(d)
-    threshold in points || throw(ArgumentError("choose a lower threshold from branch_points(d)"))
-    sum(_difference(_topology(d, k), m, threshold, rtol)
-        for (k, point) in zip((3, 2), points) if point == threshold)
+    selected = filter(pair -> pair.threshold == threshold, _pairs(d))
+    isempty(selected) && throw(ArgumentError("choose a lower threshold from branch_points(d)"))
+    sum(_difference(_topology(pair), m, rtol) for pair in selected)
 end
 
 function discontinuity(d::Union{πDD,γDD}, m::Number; rtol = 2e-7)

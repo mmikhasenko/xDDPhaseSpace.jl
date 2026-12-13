@@ -1,6 +1,7 @@
 using Test, xDDPhaseSpace, QuadGK
 const PS = xDDPhaseSpace
 include("transport-reference.jl")
+include("distinct-branches.jl")
 
 @testset "Transported Dalitz contours" begin
     ms = (m1 = 0.13957039, m2 = 1.86483, m3 = 1.86483)
@@ -8,7 +9,7 @@ include("transport-reference.jl")
     d = πDD(ms, r, r)
     m0 = r.m + ms.m3
     m = m0 + 0.0005 - 0.001im
-    t = PS._topology(d, 3)
+    t = PS._topology(first(PS._pairs(d)))
     @testset "Real tables and direct continuation" begin
         cutoff = m0 + 0.001
         step = (cutoff - sum(ms))/8
@@ -147,19 +148,35 @@ include("transport-reference.jl")
     end
 
     neutral = BW(m = 2.00685, Γ = 55.2e-6)
+    ms0 = (m1 = 0.1349768, m2 = 1.86965, m3 = ms.m3)
     for ch in (
-        πDD((m1 = 0.1349768, m2 = 1.86965, m3 = ms.m3), r, neutral),
+        πDD(ms0, BW_norm(m=r.m, Γ=r.Γ, n=1.7),
+            BW_Swave(m=neutral.m, g=0.047, ma=ms0.m1, mb=ms0.m3)),
+        πDD(ms0, r, neutral),
         γDD((m1 = 0.0, m2 = 1.86965, m3 = ms.m3), r, neutral, 2.3, -0.8),
     )
         @test ρ_thr(ch, real(m)-1e-10im) ≈ ρ_thr(ch, real(m)) rtol=3e-5
         @test ρ_thr(ch, conj(m)) ≈ conj(ρ_thr(ch, m))
         @test_throws ArgumentError discontinuity(ch, m)
         @test_throws ArgumentError discontinuity(ch, m, 1.0)
-        b1 = first(branch_points(ch))
-        loop = [b1^2 + 7e-5*cispi((j+0.25)/4) for j in 0:8]
-        both = transport_reference(ch, loop)
-        @test last(both)-first(both) ≈ discontinuity(ch, sqrt(first(loop)), b1) rtol=1e-7
-        z = b1-1e-5im
-        @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ -discontinuity(ch, z, b1) rtol=1e-4
+        check_branches(ch)
     end
+
+    # The upper pole of pair 12 projects through the outgoing real leg
+    # near the second threshold. A direct diagonal stays on the physical
+    # side of that projection and to the left of the outer pole.
+    ch = πDD(ms0, r, neutral)
+    t13 = PS._topology(last(PS._pairs(ch)))
+    z = last(branch_points(ch)) - 1e-6 - 1e-5im
+    start, stop = complex(ms0.m1+ms0.m3), z-ms0.m2
+    @test_throws DomainError PS._hook(t13, z, 1e-8; corner=real(stop))
+    diagonal = PS._integrate_hook(t13, z, [start, stop], 1e-8)
+    @test PS._hook(t13, z, 1e-8) ≈ diagonal rtol=1e-7
+
+    absent = ZeroBW(m=r.m, Γ=r.Γ)
+    for single in (πDD(ms0, absent, neutral), πDD(ms0, r, absent))
+        b = only(filter(!isnothing, branch_points(single)))
+        @test discontinuity(single, m) ≈ discontinuity(single, m, b)
+    end
+    @test_throws ArgumentError discontinuity(πDD(ms0, absent, absent), m)
 end

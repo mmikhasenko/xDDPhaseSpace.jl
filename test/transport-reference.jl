@@ -19,7 +19,7 @@ function _transport(t, masses, rtol)
         chart = PS._hookroot(m, b)
         if real(root/chart) < 0
             # The difference between the two outer contours is a pole cycle.
-            values[i] += PS._difference(t, m, b, rtol)
+            values[i] += PS._difference(t, m, rtol)
         end
         mprev = m
     end
@@ -36,5 +36,5 @@ function transport_reference(d::Union{πDD,γDD}, s_path; rtol = 2e-7)
     masses = sqrt.(complex.(collect(s_path)))
     all(m -> isfinite(m) && real(m)>sum(d.ms), masses) ||
         throw(DomainError(s_path, "expected masses above the three-body threshold"))
-    _transport(PS._topology(d, 3), masses, rtol) + _transport(PS._topology(d, 2), masses, rtol)
+    sum(_transport(PS._topology(pair), masses, rtol) for pair in PS._pairs(d))
 end

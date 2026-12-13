@@ -44,6 +44,11 @@ threshold12, threshold13 = branch_points(d)
 ρ_other12(m) = ρ_thr(d, m) + discontinuity(d, m, threshold12)
 ```
 
+Pass the returned complex mass unchanged. The comparison is exact. A
+rounded mass or an unrelated threshold raises an error. When both pairs
+share one branch point, a loop surrounds both contributions and the
+correction is their sum.
+
 ![Two turns in squared energy give one closed density curve](two-turns.png)
 
 The initial value uses the hook prescription. As the path winds around
@@ -53,6 +58,37 @@ value evaluated without tracking the crossings. The [plot script](two-turns.jl)
 reconstructs the continuous curve by adding the discontinuity between
 crossings. It uses Plots,
 LaTeXStrings and Poppler's `pdftoppm`.
+
+## Which residue contributes?
+
+The channel owns both line shapes. The threshold selects the outer pair.
+Julia dispatches on the line-shape objects when evaluating the partners,
+pole positions and residues. Two instances of the same type can therefore
+have different masses and widths.
+
+| Selected mass | Outer squared mass | Spectator | Interference partner inside |
+| --- | --- | --- | --- |
+| `sqrt(pole_position(d.R12)) + d.ms.m3` | `σ₃ = s₁₂` | 3 | `Jᴵ(σ₂, d.R13)` |
+| `sqrt(pole_position(d.R13)) + d.ms.m2` | `σ₂ = s₁₃` | 2 | `Jᴵ(σ₃, d.R12)` |
+
+For example, write the part of the pion integrand with the lower 12 pole as
+
+```math
+J^{II}_{12}(u) \left[A(u,v)J^I_{12}(u)+C(u,v)J^I_{13}(v)\right].
+```
+
+Here the common normalization is suppressed. At the lower pole
+`u = p₁₂`, replace the first factor by its residue and integrate the
+bracket over the inner Dalitz interval evaluated at that pole. Multiply
+by the normalization and the oriented pole cycle (positive `2πi` on
+the right rim). The other term has its lower pole in `v` and contributes
+to the other threshold. Both line shapes still enter the interference.
+The photon kernel uses its own kinematic weights and both couplings.
+
+[The independent check](../test/distinct-branches.jl) integrates the
+full matrix element on a small circle in the selected invariant at fixed
+inner bounds. It also compares the correction to the two rim limits of
+the full density and follows two turns around each branch point.
 
 ## Contract for a resonant pair
 
@@ -87,6 +123,13 @@ A small detour keeps it separated from the pole near the downward ray.
 For a threshold cut the outer path splits at the moving point where the
 lower inner boundary touches threshold. The inner regular part is integrated
 in the square root of the distance from that threshold.
+
+An endpoint of the inner interval can meet its upper pole. Inverting the
+Dalitz boundary at that pole gives two logarithmic branch points in the
+outer pair mass. If one moves across the interior of an outgoing hook leg,
+the path bends locally to keep it on its original side. This deformation
+is confined between neighboring projections and the outer pole. It assumes
+isolated crossings away from corners and pinches.
 
 The inner integral subtracts the upper pole and restores its logarithm.
 An adaptive pass along the outer path unwraps the angles to both endpoints

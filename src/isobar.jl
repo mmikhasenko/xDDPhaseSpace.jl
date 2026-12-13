@@ -91,8 +91,3 @@ pole_residue(::Union{BW,NamedTuple{(:m,:Γ)}}) = -1.0
 pole_residue(r::BW_norm) = -r.n
 pole_residue(r::BW_Swave) = inv(_slope(pole_position(r), r))
 pole_residue(::ZeroBW) = 0.0
-
-function _branch_mass(r, spectator)
-    p = pole_position(r)
-    isnothing(p) ? nothing : spectator + sqrt(p)
-end
