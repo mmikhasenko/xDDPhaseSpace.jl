@@ -30,7 +30,7 @@ channel = πDD((m1 = mπ, m2 = mD, m3 = mD), R, R)
 m = mD + mDstar + 0.001
 
 ρ = ρ_thr(channel, m)
-ρ_complex = ρ_thr(channel, m + 0.0001im)
+ρ_complex = ρ_thr(channel, m - 0.0001im)
 branch_pts = branch_points(channel)
 ```
 
@@ -46,9 +46,9 @@ photon_channel = γDD((m1 = 0.0, m2 = mD, m3 = mD), R0, R0, μ0, -μ0)
 For real masses, `ρ_thr` is zero at and below the three-body threshold.
 `ρ_tb` provides the corresponding two-body density.
 
-For complex pion and photon channels, `ρ_thr` places each lower resonance
-pole on its own outer contour and reflects the result for upper-half-plane
-masses. For a single complex threshold, `ρ_thr(d, m) + discontinuity(d, m)`
+For pion and photon channels in the lower half-plane, `ρ_thr` places each
+lower resonance pole on its own outer contour. For a single complex
+threshold, `ρ_thr(d, m) + discontinuity(d, m)`
 gives the adjacent sheet. The caller selects the sheet along a path. See the
 [local continuation example and line-shape contract](docs/continuation.md).
 

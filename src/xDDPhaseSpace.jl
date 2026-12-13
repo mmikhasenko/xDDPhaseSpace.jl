@@ -21,7 +21,7 @@ export masses
 include("abstractxdd.jl")
 
 export BW, BW_norm, BW_Swave, ZeroBW
-export Jᴵ, Jᴵᴵ, pole_residue
+export Jᴵ, Jᴵᴵ, pole_position, pole_residue
 include("isobar.jl")
 
 export AbstractDalitzMapping
@@ -37,7 +37,7 @@ include("mainmodel-pi.jl")
 export γDD
 include("mainmodel-gamma.jl")
 include("continuation.jl")
-export discontinuity, cut_discontinuity
+export discontinuity
 include("transport.jl")
 
 export interpolated

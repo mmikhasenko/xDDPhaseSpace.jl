@@ -9,6 +9,29 @@ include("transport-reference.jl")
     m0 = r.m + ms.m3
     m = m0 + 0.0005 - 0.001im
     t = PS._topology(d, 3)
+    @testset "Real tables and direct continuation" begin
+        cutoff = m0 + 0.001
+        step = (cutoff - sum(ms))/8
+        coarse = interpolated(d, cutoff; mstep=step)
+        fine = interpolated(d, cutoff; mstep=step/2)
+        x = sum(ms) + 6.5step
+        @test masses(coarse) == ms
+        @test branch_points(coarse) == branch_points(d)
+        @test ρ_thr(fine, x) ≈ ρ_thr(d, x) rtol=1e-6
+        @test !isapprox(ρ_thr(coarse, x), ρ_thr(d, x); rtol=1e-5)
+        @test ρ_thr(coarse, cutoff) ≈ ρ_thr(d, cutoff)
+        above = cutoff + 0.002
+        @test ρ_thr(coarse, above) ≈ coarse.cutoffratio * ρ_tb(d, above)
+        for z in (complex(x), complex(above), m)
+            direct = ρ_thr(d, z; rtol=1e-5)
+            @test ρ_thr(coarse, z; rtol=1e-5) == ρ_thr(fine, z; rtol=1e-5) == direct
+        end
+        @test ρ_thr(coarse, complex(x); rtol=1e-5) == ρ_thr(d, x; rtol=1e-5)
+        @test discontinuity(coarse, m) == discontinuity(d, m)
+        @test discontinuity(fine, m, first(branch_points(d))) == discontinuity(d, m)
+        @test_throws ArgumentError ρ_thr(d, x; rtol=0)
+        @test_throws ArgumentError ρ_thr(coarse, m; rtol=NaN)
+    end
     # Independent reference from separated two-dimensional cubature.
     ref = (2.82470967 - 1.70904965im)*1e-4
     @test ρ_thr(d, m) ≈ ref rtol=2e-7
@@ -66,10 +89,10 @@ include("transport-reference.jl")
     z = real(bp) - 0.001im
     right = PS._hook(t, z, 1e-8; corner = r.m+0.0006)
     left = PS._hook(t, z, 1e-8; corner = r.m-0.0006)
-    jump = cut_discontinuity(d, z)
+    jump = -discontinuity(d, z)
     @test 2*(right-left) ≈ jump rtol=1e-7
     @test jump ≈ (2.25159157071-2.12049694945im)*1e-4 rtol=1e-7
-    @test_throws DomainError cut_discontinuity(d, m)
+    @test_throws ArgumentError discontinuity(d, m; rtol=Inf)
     @test_throws DomainError transport_reference(d, [bp^2])
     @test_throws DomainError transport_reference(d, [bp^2-5e-5, bp^2+5e-5])
     @test_throws ArgumentError transport_reference(d, [m^2]; rtol=Inf)
@@ -83,15 +106,15 @@ include("transport-reference.jl")
         center = first(branch_points(ch))
         @test ρ_thr(ch, real(m)-1e-10im) ≈ ρ_thr(ch, real(m)) rtol=3e-5
         zcut = center-1e-5im
-        Δ = cut_discontinuity(ch, zcut)
+        Δ = -discontinuity(ch, zcut)
         @test ρ_thr(ch, zcut+1e-10)-ρ_thr(ch, zcut-1e-10) ≈ Δ rtol=1e-5
-        @test cut_discontinuity(ch, conj(zcut)) ≈ conj(Δ)
+        @test -discontinuity(ch, conj(zcut)) ≈ conj(Δ)
         # Approach each rim from the adjacent sheet, starting on the other
         # side of the ray. Crossing back must reverse the jump.
         rims = [(zcut+1e-10)^2, (zcut-1e-10)^2]
         opposite = last(transport_reference(ch,reverse(rims))) - last(transport_reference(ch,rims))
         @test opposite ≈ -Δ rtol=1e-5
-        @test cut_discontinuity(ch, center-4e-9im)/cut_discontinuity(ch, center-1e-9im) ≈ 2 rtol=1e-4
+        @test discontinuity(ch, center-4e-9im)/discontinuity(ch, center-1e-9im) ≈ 2 rtol=1e-4
         # The path is sampled in s. Test analyticity on the double cover by
         # checking that negative Fourier modes vanish, including at the seam.
         n = 32
@@ -137,6 +160,6 @@ include("transport-reference.jl")
         both = transport_reference(ch, loop)
         @test last(both)-first(both) ≈ discontinuity(ch, sqrt(first(loop)), b1) rtol=1e-7
         z = b1-1e-5im
-        @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ cut_discontinuity(ch, z) rtol=1e-4
+        @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ -discontinuity(ch, z, b1) rtol=1e-4
     end
 end

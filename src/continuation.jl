@@ -174,8 +174,8 @@ end
 _check_rtol(rtol) = isfinite(rtol) && rtol > 0 ||
     throw(ArgumentError("rtol must be finite and positive"))
 
-function ρ_thr(d::Union{πDD,γDD}, m::Complex; rtol = 2e-7)
+function ρ_thr(d::Union{πDD,γDD}, m::Complex; rtol = isreal(m) ? Cuba.RTOL : 2e-7)
     _check_rtol(rtol)
-    isreal(m) && return complex(ρ_thr(d, real(m)))
+    isreal(m) && return complex(ρ_thr(d, real(m); rtol))
     imag(m) > 0 ? conj(_density(d, conj(m), rtol)) : _density(d, m, rtol)
 end

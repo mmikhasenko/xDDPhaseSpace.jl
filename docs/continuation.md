@@ -19,9 +19,9 @@ b = first(branch_points(d))              # complex mass, GeV
 
 # Two counterclockwise turns in m, starting just above the positive real ray.
 turns = ((0:64) .+ 0.25) ./ 32
-masses = b .+ 9e-6 .* cispi.(2 .* turns)
-values = [0.75 < t < 1.75 ? ρ_other(m) : ρ(m) for (t, m) in zip(turns, masses)]
-@assert values[33] ≈ ρ_other(first(masses))
+path = b .+ 9e-6 .* cispi.(2 .* turns)
+values = [0.75 < t < 1.75 ? ρ_other(m) : ρ(m) for (t, m) in zip(turns, path)]
+@assert values[33] ≈ ρ_other(first(path))
 @assert values[65] ≈ values[1]
 ```
 
@@ -29,17 +29,20 @@ The caller chooses the sheet at each point. The downward ray has
 `arg(m - b) = -π/2`. This path crosses it at 0.75 and 1.75 turns.
 The figure shows the image of the mass path under `s = m²`.
 
-The cut runs down from `b` in the mass plane. The reflected cut runs up.
 At a given mass, `discontinuity(d, m)` returns the adjacent value minus
-the reference value. Add it between the first and second crossings of the
-cut. After the second crossing use the reference value again. For distinct
-thresholds use `discontinuity(d, m, b)` with the desired entry of
-`branch_points(d)`. Coincident thresholds contribute together.
+the reference value. On the downward cut the reference is the right rim,
+so adding the correction gives the left rim. The correction changes sign
+across the cut.
 
-The sign depends on the reference rim. At `z = b - 1e-5im`,
-`cut_discontinuity(d, z)` is the oriented right-minus-left jump. The
-reference at the cut is the right rim, so the additive correction there
-is its negative. On the left rim the correction has the opposite sign.
+For distinct thresholds, choose the isobar whose branch point you circle.
+The entries of `branch_points(d)` are complex masses in GeV for the 12
+and 13 pairs, respectively. An inactive pair gives `nothing`. Coincident
+thresholds contribute together.
+
+```julia
+threshold12, threshold13 = branch_points(d)
+ρ_other12(m) = ρ_thr(d, m) + discontinuity(d, m, threshold12)
+```
 
 ![Two turns in squared energy give one closed density curve](two-turns.png)
 
@@ -60,7 +63,7 @@ these methods in the package namespace for each custom type.
 | --- | --- |
 | `Jᴵ(σ, r)` | Analytic continuation of the conjugate boundary value, with its pole above the axis |
 | `Jᴵᴵ(σ, r)` | Analytic continuation of the amplitude, with its pole below the axis |
-| `xDDPhaseSpace.pole_position(r)` | Lower pole in squared mass, in GeV² |
+| `pole_position(r)` | Lower pole in squared mass, in GeV² |
 | `pole_residue(r)` | Coefficient of `1/(σ-p)` in the second partner |
 
 The two partners must be analytic across the open physical interval and
@@ -99,10 +102,25 @@ This construction assumes an isolated square-root threshold. The fixed-mass
 comparison of two deformed hooks and the independent rim limits test the
 residue formula separately from the root transport.
 
-Use paths in one half-plane with real part of the mass above the three-body
-threshold. Avoid branch points themselves, other endpoint pinches and
+The validated paths lie in the lower half of the mass plane with real part
+above the three-body threshold. Upper-half-plane values use conjugation by
+construction. This leaves the upper contour order and continuation across
+the real axis to be checked independently. Avoid branch points themselves, other endpoint pinches and
 additional channel cuts. The method does not track arbitrary logarithmic
 sheets or continue around the three-body threshold. It rejects detected
 pole collisions and unresolved quadrature. A successful evaluation alone
-cannot exclude a remote pinch. The default `rtol=2e-7` applies to individual
-quadratures, not the relative error of a sum with cancellations.
+cannot exclude a remote pinch.
+
+## Numerical controls
+
+Direct `ρ_thr` calls accept `rtol`. Real-axis cubature defaults to `1e-4`,
+including for `complex(m, 0)` on pion and photon channels. Off-axis contour
+quadratures and `discontinuity` default to `2e-7`. Each tolerance applies to
+an individual quadrature. Cancellations can increase the relative error of
+the sum.
+
+For an interpolated channel, `ρ_thr(table, m)` with real `m` uses stored
+samples or the matched two-body approximation above the cutoff. It takes
+no quadrature tolerance. To compute both sheets directly at a real mass,
+use `z = complex(m)` and add `discontinuity(table, z)` to `ρ_thr(table, z)`.
+Both calls bypass the grid and the two-body approximation.
