@@ -14,17 +14,20 @@ ms = (m1=0.13957039, m2=1.86483, m3=1.86483)
 r = BW(m=2.0102558, Γ=83.4e-6)
 d = πDD(ms, r, r)
 b = first(branch_points(d))              # complex mass, GeV
-m = b + 1e-5
-reference = ρ_thr(d, m)
-adjacent = reference + discontinuity(d, m)
+ρ(m) = ρ_thr(d, m)
+ρ_other(m) = ρ(m) + discontinuity(d, m)
 
-# continue_density takes ordered squared energies in GeV².
-s = [b^2 + 7e-5 * cispi((j+0.25)/16) for j in 0:64]
-values = continue_density(d, s)
-mstart = sqrt(first(s))
-@assert values[33] ≈ values[1] + discontinuity(d, mstart)
+# Two counterclockwise turns in m, starting just above the positive real ray.
+turns = ((0:64) .+ 0.25) ./ 32
+masses = b .+ 9e-6 .* cispi.(2 .* turns)
+values = [0.75 < t < 1.75 ? ρ_other(m) : ρ(m) for (t, m) in zip(turns, masses)]
+@assert values[33] ≈ ρ_other(first(masses))
 @assert values[65] ≈ values[1]
 ```
+
+The caller chooses the sheet at each point. The downward ray has
+`arg(m - b) = -π/2`. This path crosses it at 0.75 and 1.75 turns.
+The figure shows the image of the mass path under `s = m²`.
 
 The cut runs down from `b` in the mass plane. The reflected cut runs up.
 At a given mass, `discontinuity(d, m)` returns the adjacent value minus
@@ -45,7 +48,7 @@ the threshold, the endpoint root changes sign. The blue and orange curves
 show the two consecutive turns. The dashed curve below is the reference
 value evaluated without tracking the crossings. The [plot script](two-turns.jl)
 reconstructs the continuous curve by adding the discontinuity between
-crossings and compares every sample with `continue_density`. It uses Plots,
+crossings. It uses Plots,
 LaTeXStrings and Poppler's `pdftoppm`.
 
 ## Contract for a resonant pair
@@ -89,7 +92,7 @@ even when their total winding vanishes. The right-minus-left jump on the
 downward cut is −2πi times the sum of the enclosed residues. The upper chart
 uses reflection. The sign reverses on the adjacent local sheet.
 
-`continue_density` transports the endpoint square root along each straight
+A test-only reference calculation transports the endpoint square root along each straight
 segment in the supplied s path. At each sample it evaluates the reference
 hook and adds the oriented residue cycle if the transported root differs.
 This construction assumes an isolated square-root threshold. The fixed-mass

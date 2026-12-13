@@ -1,5 +1,6 @@
 using Test, xDDPhaseSpace, QuadGK
 const PS = xDDPhaseSpace
+include("transport-reference.jl")
 
 @testset "Transported Dalitz contours" begin
     ms = (m1 = 0.13957039, m2 = 1.86483, m3 = 1.86483)
@@ -69,10 +70,10 @@ const PS = xDDPhaseSpace
     @test 2*(right-left) ≈ jump rtol=1e-7
     @test jump ≈ (2.25159157071-2.12049694945im)*1e-4 rtol=1e-7
     @test_throws DomainError cut_discontinuity(d, m)
-    @test_throws DomainError continue_density(d, [bp^2])
-    @test_throws DomainError continue_density(d, [bp^2-5e-5, bp^2+5e-5])
-    @test_throws ArgumentError continue_density(d, [m^2]; rtol=Inf)
-    @test_throws ArgumentError continue_density(d, [m^2, conj(m)^2])
+    @test_throws DomainError transport_reference(d, [bp^2])
+    @test_throws DomainError transport_reference(d, [bp^2-5e-5, bp^2+5e-5])
+    @test_throws ArgumentError transport_reference(d, [m^2]; rtol=Inf)
+    @test_throws ArgumentError transport_reference(d, [m^2, conj(m)^2])
 
     @testset "Two turns with $(typeof(shape))" for shape in (
         r,
@@ -88,14 +89,14 @@ const PS = xDDPhaseSpace
         # Approach each rim from the adjacent sheet, starting on the other
         # side of the ray. Crossing back must reverse the jump.
         rims = [(zcut+1e-10)^2, (zcut-1e-10)^2]
-        opposite = last(continue_density(ch,reverse(rims))) - last(continue_density(ch,rims))
+        opposite = last(transport_reference(ch,reverse(rims))) - last(transport_reference(ch,rims))
         @test opposite ≈ -Δ rtol=1e-5
         @test cut_discontinuity(ch, center-4e-9im)/cut_discontinuity(ch, center-1e-9im) ≈ 2 rtol=1e-4
         # The path is sampled in s. Test analyticity on the double cover by
         # checking that negative Fourier modes vanish, including at the seam.
         n = 32
         path = [center^2 + 7e-5*cispi(2*(j+0.25)/n) for j = 0:2n]
-        vals = continue_density(ch, path)
+        vals = transport_reference(ch, path)
         # Reconstruct both turns point by point, switching at the downward
         # ray. The second turn uses the complementary choice at every point.
         for j in 1:n
@@ -112,14 +113,14 @@ const PS = xDDPhaseSpace
         @test vals[1] ≈ ρ_thr(ch, sqrt(path[1]))
         @test abs(vals[n+1]-vals[1]) > 0.1abs(vals[1])
         @test vals[end] ≈ vals[1] rtol=1e-8
-        @test continue_density(ch, conj.(path)) ≈ conj.(vals)
-        @test continue_density(ch, path[1:2:end]) ≈ vals[1:2:end] rtol=1e-7
-        @test continue_density(ch, reverse(path)) ≈ reverse(vals) rtol=1e-7
+        @test transport_reference(ch, conj.(path)) ≈ conj.(vals)
+        @test transport_reference(ch, path[1:2:end]) ≈ vals[1:2:end] rtol=1e-7
+        @test transport_reference(ch, reverse(path)) ≈ reverse(vals) rtol=1e-7
         for k = 1:4
             @test abs(sum(vals[j+1]*cispi(k*j/n) for j = 0:(2n-1))) < 1e-6*sum(abs, vals)
         end
         control = [center^2 + 1e-4 + 2e-5*cispi(j/4) for j = 0:8]
-        @test last(continue_density(ch, control)) ≈ ρ_thr(ch, sqrt(first(control)))
+        @test last(transport_reference(ch, control)) ≈ ρ_thr(ch, sqrt(first(control)))
     end
 
     neutral = BW(m = 2.00685, Γ = 55.2e-6)
@@ -133,7 +134,7 @@ const PS = xDDPhaseSpace
         @test_throws ArgumentError discontinuity(ch, m, 1.0)
         b1 = first(branch_points(ch))
         loop = [b1^2 + 7e-5*cispi((j+0.25)/4) for j in 0:8]
-        both = continue_density(ch, loop)
+        both = transport_reference(ch, loop)
         @test last(both)-first(both) ≈ discontinuity(ch, sqrt(first(loop)), b1) rtol=1e-7
         z = b1-1e-5im
         @test ρ_thr(ch, z+1e-10)-ρ_thr(ch, z-1e-10) ≈ cut_discontinuity(ch, z) rtol=1e-4

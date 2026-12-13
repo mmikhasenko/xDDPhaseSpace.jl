@@ -12,35 +12,19 @@ default(
 )
 r = BW(m = 2.0102558, Γ = 83.4e-6)
 d = πDD((m1 = 0.13957039, m2 = 1.86483, m3 = 1.86483), r, r)
-sb = first(branch_points(d))^2
-n = 128
-path = [sb + 7e-5*cispi(2*(j+0.25)/n) for j = 0:2n]
-# Use the fixed downward ray in the mass plane. Each time the path crosses
-# it, exchange the two values at the same coordinate.
-masses = sqrt.(path)
 threshold = first(branch_points(d))
-function reconstruct(d, masses, threshold)
-    adjacent = false
-    previous = first(masses) - threshold
-    values = ComplexF64[]
-    for m in masses
-        z = m - threshold
-        if (real(previous) < 0) != (real(z) < 0)
-            fraction = real(previous) / real(previous-z)
-            if imag(previous + fraction*(z-previous)) < 0
-                adjacent = !adjacent
-            end
-        end
-        base = ρ_thr(d, m)
-        push!(values, adjacent ? base + discontinuity(d, m) : base)
-        previous = z
-    end
-    values
-end
-v = reconstruct(d, masses, threshold)
-transported = continue_density(d, path)
-@assert all(isapprox.(v, transported; rtol=1e-7))
-println("Maximum reconstruction error: ", maximum(abs.(v .- transported)))
+sb = threshold^2
+n = 128
+# Counterclockwise from the positive real direction. Offset the samples
+# slightly so none lies on the downward cut at -π/2.
+turns = ((0:2n) .+ 0.25) ./ n
+masses = threshold .+ 9e-6 .* cispi.(2 .* turns)
+path = masses.^2
+ρ(m) = ρ_thr(d, m)
+ρ_other(m) = ρ(m) + discontinuity(d, m)
+v = [0.75 < turn < 1.75 ? ρ_other(m) : ρ(m) for (turn, m) in zip(turns, masses)]
+@assert v[n+1] ≈ ρ_other(first(masses))
+@assert v[end] ≈ v[1]
 println("Start, one turn, two turns: ", v[[1, n+1, end]])
 a = plot(;
     title = "Two turns around the threshold",
@@ -75,11 +59,10 @@ for (idx, label, color) in
 end
 # Show where the reference hook jumps and how adding the discontinuity
 # restores the continuous value through both crossings.
-turns = ((0:2n) .+ 0.25) ./ n
 c = plot(; xlabel="Turns", ylabel=L"10^5\,\mathrm{Re}\,\widehat{\rho}",
     xlims=(0,2.01), ylims=(1.9,6.1), legend=:bottomleft, xticks=0:0.25:2)
 vline!(c,[0.75,1.75],color=:gray,linestyle=:dot,label="")
-plot!(c,turns,1e5 .* real.(ρ_thr.(Ref(d),masses)),color=:gray,linestyle=:dash,
+plot!(c,turns,1e5 .* real.(ρ.(masses)),color=:gray,linestyle=:dash,
     label="Reference hook")
 for (idx,color) in ((1:n+1,"#235C90"),(n+1:2n+1,"#B44A25"))
     plot!(c,turns[idx],1e5 .* real.(v[idx]),color=color,label="")

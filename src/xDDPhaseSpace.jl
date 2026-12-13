@@ -37,7 +37,7 @@ include("mainmodel-pi.jl")
 export γDD
 include("mainmodel-gamma.jl")
 include("continuation.jl")
-export discontinuity, cut_discontinuity, continue_density
+export discontinuity, cut_discontinuity
 include("transport.jl")
 
 export interpolated
