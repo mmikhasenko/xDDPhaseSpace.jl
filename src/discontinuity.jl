@@ -10,7 +10,7 @@ function _cycle(t, m, rtol)
             throw(DomainError(m, "residue contour meets another pole"))
         end
     end
-    2π*im*_norm(m^2)*pole_residue(t.outer)*_inner(t, m^2, q, 0.0, rtol)
+    2π*im*_phase_space_factor(m^2)*pole_residue(t.outer)*_inner_integral(t, m^2, q, 0.0, rtol)
 end
 
 # The hook cuts downward, while the residue bounds use the principal root.

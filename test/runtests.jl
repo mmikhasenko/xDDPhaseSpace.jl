@@ -209,4 +209,5 @@ include("test-interpolation.jl")
 include("test-dispersion.jl")
 
 include("test-lineshapes.jl")
+include("test-quadrature.jl")
 include("test-continuation.jl")

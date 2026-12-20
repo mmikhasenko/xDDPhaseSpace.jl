@@ -15,7 +15,7 @@ include("distinct-branches.jl")
     @test ρ_thr(d, m) ≈ ref rtol=2e-7
     t = PS._topology(first(PS._pairs(d)))
     points = [complex(ms.m1+ms.m2), r.m+0.0015, m-ms.m3]
-    @test 2*PS._integrate_hook(t, m, points, 1e-8) ≈ ρ_thr(d, m) rtol=2e-7
+    @test 2*PS._outer_integral(t, m, points, 1e-8) ≈ ρ_thr(d, m) rtol=2e-7
 
     @testset "Two turns with $(typeof(shape))" for shape in (
         r, BW_Swave(m=r.m, g=0.047, ma=ms.m1, mb=ms.m2),

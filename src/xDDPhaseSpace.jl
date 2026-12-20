@@ -36,6 +36,7 @@ include("covariant_exptessions.jl")
 include("mainmodel-pi.jl")
 export γDD
 include("mainmodel-gamma.jl")
+include("quadrature.jl")
 include("contours.jl")
 include("continuation.jl")
 export discontinuity

@@ -1,13 +1,14 @@
 # Geometry in q, the square root of the outer pair invariant.
 # A running width has a threshold touch at the lower inner boundary.
-# Set the inner pair to its threshold to obtain the corresponding outer q.
 _has_cut(r) = false
 _has_cut(::BW_Swave) = true
 
-const _ENDPOINT_ULPS = 64
 const _SEGMENT_POLE_TOL = 1e-10
+
+# Test whether the pole lies on the segment in its unit-interval coordinate.
 _hits_pole(z) = 0 <= real(z) <= 1 && abs(imag(z)) < _SEGMENT_POLE_TOL
 
+# Set the inner pair to its threshold to obtain the corresponding outer q.
 function _touch(t, s)
     a, b, c = t.d.ms[1], t.d.ms[5-t.k], t.d.ms[t.k]
     sqrt(a^2 + b^2 + a/(a+c)*(s-(a+c)^2-b^2))
@@ -49,6 +50,7 @@ function _avoid_endpoints!(points, t, m)
     end
 end
 
+# Route the outer path around the pole and projected inner endpoints.
 function _hook_points(t, m)
     ms = t.d.ms
     start = complex(ms[1]+ms[5-t.k])

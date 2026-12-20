@@ -43,6 +43,7 @@ end
 Jᴵ(σ, r::BW_Swave) = inv(r.m^2 - σ + im * _width(σ, r))
 Jᴵᴵ(σ, r::BW_Swave) = inv(r.m^2 - σ - im * _width(σ, r))
 
+# Differentiate the S-wave denominator to find its pole and residue.
 function _slope(z, r::BW_Swave)
     a, b = (r.ma + r.mb)^2, (r.ma - r.mb)^2
     -1 - im * _width(z, r) * (0.5 / (z-a) + 0.5 / (z-b) - 1/z)
