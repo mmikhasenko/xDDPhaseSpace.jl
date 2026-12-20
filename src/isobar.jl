@@ -33,10 +33,14 @@ pole_position(R::BW) = R.m^2 - 1im * R.m * R.Γ
     ma::Float64
     mb::Float64
 end
-Jᴵ(σ, pars::BW_Swave) =
-    1 / (pars.m^2 - σ + 1im * pars.g^2 * sqrt(λ(σ, pars.ma^2, pars.mb^2)) / σ)
-Jᴵᴵ(σ, pars::BW_Swave) =
-    1 / (pars.m^2 - σ - 1im * pars.g^2 * sqrt(λ(σ, pars.ma^2, pars.mb^2)) / σ)
+# Factor the roots separately so the cut runs left from the pair threshold.
+function _width(σ, r::BW_Swave)
+    a, b = (r.ma + r.mb)^2, (r.ma - r.mb)^2
+    r.g^2 * sqrt(complex(σ - a)) * sqrt(complex(σ - b)) / σ
+end
+
+Jᴵ(σ, r::BW_Swave) = inv(r.m^2 - σ + im * _width(σ, r))
+Jᴵᴵ(σ, r::BW_Swave) = inv(r.m^2 - σ - im * _width(σ, r))
 
 @with_kw struct BW_norm <: AbstractLinesShape
     m::Float64
