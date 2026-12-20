@@ -1,5 +1,7 @@
 const _QUAD_ATOL = 1e-13
 const _QUAD_MAXEVALS = 100_000
+# The regular part after pole subtraction usually needs only seven nodes.
+const _INNER_ORDER = 3
 const _ENDPOINT_ULPS = 64
 const _PHASE_SLICES = 32
 const _PHASE_MAX_DEPTH = 48
@@ -8,8 +10,8 @@ const _SMOOTH_RADIUS = 1e-8
 const _SMOOTH_STEP = 1e-7
 
 # Reject nonfinite results and quadratures that exhaust their error budget.
-function _checked_integral(f, a, b, rtol; atol = _QUAD_ATOL)
-    value, err = quadgk(f, a, b; rtol, atol, maxevals = _QUAD_MAXEVALS)
+function _checked_integral(f, a, b, rtol; atol = _QUAD_ATOL, order = 7)
+    value, err = quadgk(f, a, b; rtol, atol, order, maxevals = _QUAD_MAXEVALS)
     isfinite(value) && err <= max(atol, rtol * abs(value)) ||
         error("contour quadrature failed to converge (estimated error $err)")
     value
@@ -73,11 +75,11 @@ function _integrate_pole(f, a, b, p, residue, phase; rtol, branch_point = nothin
         (regular(z+h) + regular(z-h))/2
     end
     integral = if isnothing(branch_point)
-        _checked_integral(smooth, a, b, rtol)
+        _checked_integral(smooth, a, b, rtol; order = _INNER_ORDER)
     else
         # A straight segment in w = √(z-c) avoids the leftward cut from c.
         c = branch_point
-        _checked_integral(w -> 2w*smooth(c+w^2), sqrt(a-c), sqrt(b-c), rtol)
+        _checked_integral(w -> 2w*smooth(c+w^2), sqrt(a-c), sqrt(b-c), rtol; order = _INNER_ORDER)
     end
     integral + residue * logarithm
 end
