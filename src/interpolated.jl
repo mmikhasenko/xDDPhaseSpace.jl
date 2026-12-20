@@ -80,7 +80,14 @@ function ρ_thr(d::interpolated, m::Real)
     d.itr(m) :
     ρ_tb(d.channel, m) * d.cutoffratio
 end
-ρ_thr(d::interpolated, m::Complex) = ρ_thr(d.channel, m)
+# Complex inputs bypass the table even when the imaginary part is zero.
+ρ_thr(d::interpolated, m::Complex; kwargs...) = ρ_thr(d.channel, m; kwargs...)
+masses(d::interpolated) = masses(d.channel)
+branch_points(d::interpolated) = branch_points(d.channel)
+discontinuity(d::interpolated, m::Number; kwargs...) =
+    discontinuity(d.channel, m; kwargs...)
+discontinuity(d::interpolated, m::Number, pair::Symbol; kwargs...) =
+    discontinuity(d.channel, m, pair; kwargs...)
 
 
 """

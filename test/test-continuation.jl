@@ -59,3 +59,12 @@ include("distinct-branches.jl")
     @test discontinuity(single, m) ≈ discontinuity(single, m, :R13)
     @test_throws ArgumentError discontinuity(single, m, :R12)
 end
+
+@testset "Direct continuation through a table" begin
+    r = BW(m=2.0102558, Γ=83.4e-6)
+    channel = πDD((m1=0.13957039, m2=1.86483, m3=1.86483), r, r)
+    table = interpolated(channel, 3.876; mstep=0.001)
+    z = 3.8755 - 0.001im
+    @test ρ_thr(table, z; rtol=1e-5) == ρ_thr(channel, z; rtol=1e-5)
+    @test discontinuity(table, z, :R12) == discontinuity(channel, z)
+end
