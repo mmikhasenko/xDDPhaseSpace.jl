@@ -21,7 +21,7 @@ export masses
 include("abstractxdd.jl")
 
 export BW, BW_norm, BW_Swave, ZeroBW
-export Jᴵ, Jᴵᴵ
+export Jᴵ, Jᴵᴵ, pole_position, pole_residue
 include("isobar.jl")
 
 export AbstractDalitzMapping
