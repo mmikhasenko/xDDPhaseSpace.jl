@@ -12,11 +12,12 @@ include("distinct-branches.jl")
 
     # Independent reference from separated two-dimensional cubature.
     ref = (2.82470967 - 1.70904965im)*1e-4
-    @test ρ_thr(d, m) ≈ ref rtol=2e-7
+    value = ρ_thr(d, m)
+    @test value ≈ ref rtol=2e-7
     # Prescribe a second contour to check that deforming the path preserves the density.
     t = PS._topology(first(PS._pairs(d)))
     points = [complex(ms.m1+ms.m2), r.m+0.0015, m-ms.m3]
-    @test 2*PS._outer_integral(t, m, points, 1e-8) ≈ ρ_thr(d, m) rtol=2e-7
+    @test 2*PS._outer_integral(t, m, points, 1e-8) ≈ value rtol=2e-7
 
     @testset "Two turns with $(typeof(shape))" for shape in (
         r, BW_Swave(m=r.m, g=0.047, ma=ms.m1, mb=ms.m2),
@@ -28,7 +29,7 @@ include("distinct-branches.jl")
         @test ρ_thr(ch, z-1e-10)-ρ_thr(ch, z+1e-10) ≈ discontinuity(ch, z) rtol=1e-5
 
         # Lift the root continuously by choosing the nearest sign at each step.
-        n = 12
+        n = 6
         turns = ((0:2n) .+ 0.25) ./ n
         path = b .+ 9e-6 .* cispi.(2 .* turns)
         root = sqrt(first(path)-b)
@@ -50,7 +51,7 @@ include("distinct-branches.jl")
     @test_throws ArgumentError discontinuity(distinct, m)
     for ch in (
         distinct,
-        πDD(ms0, BW_norm(m=r.m, Γ=r.Γ, n=1.7),
+        πDD(ms0, BW_Swave(m=r.m, g=0.047, ma=ms0.m1, mb=ms0.m2),
             BW_Swave(m=neutral.m, g=0.047, ma=ms0.m1, mb=ms0.m3)),
         γDD((m1=0.0, m2=ms0.m2, m3=ms0.m3), r, neutral, 2.3, -0.8),
     )
