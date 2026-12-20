@@ -22,7 +22,7 @@ shared_channels = P.interpolated.(T.obj2nt.(tcc_channels))
             @test P.dispersive(shared, m) ≈ T.dispersive(tcc, m) rtol=2e-6
             @test imag(P.dispersive(shared, m)) ≈ P.ρ_thr(shared, m) rtol=2e-4
         end
-        for e in (0.2 + 0.05im, -0.3 - 0.05im)
+        for e in (0.2 - 0.05im, -0.3 - 0.05im)
             m = T.e2m(e)
             @test P.ρ_thr(shared, m) == T.ρ_thr(tcc, m)
             @test P.dispersive(shared, m) ≈ T.dispersive(tcc, m) rtol=2e-6

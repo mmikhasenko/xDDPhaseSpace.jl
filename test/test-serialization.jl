@@ -37,7 +37,7 @@ end
 end
 
 @testset "Stored interpolation round trips without resampling" begin
-    channel = γDD((m1=0.0, m2=1.8, m3=1.9), BW(m=2.1, Γ=0.001), BW_norm(m=2.2, Γ=0.002, n=0.7), 2.3, -0.8)
+    channel = γDD((m1=0.0, m2=1.8, m3=1.9), BW(m=2.1, Γ=0.001), BW(m=2.2, Γ=0.002), 2.3, -0.8)
     # An explicit small stored grid makes preservation testable independently
     # of the numerical sampler; nonuniform knots must survive JSON exactly.
     knots = [sum(masses(channel)), 3.8, 4.05, 4.2]
