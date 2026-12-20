@@ -13,6 +13,7 @@ include("distinct-branches.jl")
     # Independent reference from separated two-dimensional cubature.
     ref = (2.82470967 - 1.70904965im)*1e-4
     @test ρ_thr(d, m) ≈ ref rtol=2e-7
+    # Prescribe a second contour to check that deforming the path preserves the density.
     t = PS._topology(first(PS._pairs(d)))
     points = [complex(ms.m1+ms.m2), r.m+0.0015, m-ms.m3]
     @test 2*PS._outer_integral(t, m, points, 1e-8) ≈ ρ_thr(d, m) rtol=2e-7
