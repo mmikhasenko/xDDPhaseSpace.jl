@@ -36,6 +36,10 @@ include("covariant_exptessions.jl")
 include("mainmodel-pi.jl")
 export γDD
 include("mainmodel-gamma.jl")
+include("contours.jl")
+include("continuation.jl")
+export discontinuity
+include("discontinuity.jl")
 
 export interpolated
 export dispersive

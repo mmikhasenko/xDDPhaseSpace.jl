@@ -196,7 +196,7 @@ end
     @test ρ_interp ≈ ρ_direct atol = 1e-6
 
     # 1b. Complex masses should bypass interpolation and use the wrapped channel
-    m_complex = m_test + 100 * xDDPhaseSpace.iϵ
+    m_complex = m_test - 100 * xDDPhaseSpace.iϵ
     @test ρ_thr(ch_gamma_interpolated, m_complex) ≈ ρ_thr(ch_gamma, m_complex)
 
     # 2. Imaginary part of dispersive equals ρ_thr for the interpolated channel
@@ -209,3 +209,4 @@ include("test-interpolation.jl")
 include("test-dispersion.jl")
 
 include("test-lineshapes.jl")
+include("test-continuation.jl")
